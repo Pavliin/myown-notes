@@ -53,16 +53,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as NotesApp
         pendingNote.value = intent.getStringExtra(EXTRA_NOTE)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        // Autorisation des notifications demandée une fois connecté, pas par-dessus l'écran de connexion.
+        val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
         setContent {
             MyOwnTheme(app.uiPrefs) {
                 val account by app.store.current.collectAsState()
                 if (account == null) {
                     LoginScreen("Notes", Icons.AutoMirrored.Outlined.StickyNote2, app.store, app.userAgent)
                 } else {
-                    LaunchedEffect(account) { app.repository.requestSync(); app.repository.schedulePeriodic() }
+                    LaunchedEffect(account) { if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS); app.repository.requestSync(); app.repository.schedulePeriodic() }
                     AppNav(app, pendingNote)
                 }
             }
