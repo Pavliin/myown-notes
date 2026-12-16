@@ -1,5 +1,6 @@
 package app.myown.notes.ui
 
+import androidx.lifecycle.repeatOnLifecycle
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
@@ -112,6 +113,8 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
     // Dernier contenu écrit ou reçu : distingue une modification venue d'ailleurs de la saisie.
     var synced by remember { mutableStateOf("") }
     var seenAtOpen by remember { mutableStateOf<String?>(null) }
+    // Lignes (par contenu) modifiées par quelqu'un d'autre pendant que la note est ouverte.
+    var remoteLines by remember { mutableStateOf(emptySet<String>()) }
     var menu by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
     var addTag by remember { mutableStateOf(false) }
@@ -144,6 +147,9 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
         val merged = if (mine == synced) n.content else LineMerge.merge(synced, mine, n.content).text
         synced = n.content
         val newBody = FrontMatter.body(merged)
+        val before = FrontMatter.body(mine)
+        val newLines = newBody.split('\n')
+        remoteLines = remoteLines + LineMerge.changedLines(before, newBody).mapNotNull { newLines.getOrNull(it)?.takeIf(String::isNotBlank) }
         if (newBody != body.text) {
             val sel = body.selection.start.coerceAtMost(newBody.length)
             body = TextFieldValue(newBody, androidx.compose.ui.text.TextRange(sel))
@@ -165,8 +171,18 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
     }
 
     // Note ouverte : relue régulièrement (modifications du conjoint pendant les courses…).
-    LaunchedEffect(path) {
-        while (true) { delay(15_000); runCatching { repo.refresh(path, notify = false) } }
+    // Seulement au premier plan : en arrière-plan, c'est le suivi (avec notification) qui relit la note.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(path, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            repo.openOnScreen = path
+            try { while (true) { delay(15_000); runCatching { repo.refresh(path, notify = false) } } }
+            finally {
+                if (repo.openOnScreen == path) repo.openOnScreen = null
+                // Quitter l'écran (accueil, autre appli) vaut visite : seul ce qui change ensuite sera surligné.
+                scope.launch(NonCancellable) { repo.markSeen(path) }
+            }
+        }
     }
 
     fun finish() {
@@ -191,8 +207,9 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
 
     val n = note
     val readOnly = n?.canWrite == false
-    val highlight = remember(seenAtOpen, body.text) {
-        seenAtOpen?.let { LineMerge.changedLines(FrontMatter.body(it), body.text) } ?: emptySet()
+    val highlight = remember(seenAtOpen, remoteLines, body.text) {
+        val sinceVisit = seenAtOpen?.let { LineMerge.changedLines(FrontMatter.body(it), body.text) } ?: emptySet()
+        sinceVisit + body.text.split('\n').withIndex().filter { it.value in remoteLines }.map { it.index }
     }
 
     Scaffold(
@@ -266,7 +283,7 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
             // Bandeau : partage, lecture seule, changements depuis la dernière visite.
             val infos = buildList {
                 if (n.sharedWithMe) add((if (readOnly) "Lecture seule · " else "") + "Partagée par ${n.owner ?: "un autre compte"}")
-                if (highlight.isNotEmpty() && !editing) add(if (highlight.size == 1) "1 ligne a changé depuis votre dernière visite" else "${highlight.size} lignes ont changé depuis votre dernière visite")
+                if (highlight.isNotEmpty() && !editing) add((if (highlight.size == 1) "1 ligne modifiée" else "${highlight.size} lignes modifiées") + if (seenAtOpen != null) " depuis votre dernière visite" else " à l'instant par un autre appareil")
             }
             infos.forEach { Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (readOnly && it.startsWith("Lecture")) { Icon(Icons.Outlined.Lock, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.width(4.dp)) }
@@ -299,7 +316,7 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
             } else {
                 if (body.text.isBlank()) Text("Note vide. Touchez le crayon pour écrire.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                 MarkdownView(body.text, highlight, onToggle = if (readOnly) null else { line -> body = body.copy(text = Md.toggleTask(body.text, line)) },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 64.dp))
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 64.dp), title = title)
             }
         }
     }

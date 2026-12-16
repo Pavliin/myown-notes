@@ -297,15 +297,19 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
         } else {
             dao.upsert(cur.copy(content = remote, baseContent = remote, etag = etag ?: f.etag, modified = f.lastModified))
         }
-        if (notify && cur.followed && remote != cur.content) notifyChange(cur.copy(content = remote), cur.content)
+        if (notify && cur.followed && remote != cur.content && path != openOnScreen) notifyChange(cur.copy(content = remote), cur.content)
         true
     }
+
+    /** Note affichée au premier plan : ses changements se voient à l'écran, pas besoin de notifier. */
+    @Volatile var openOnScreen: String? = null
 
     suspend fun refreshFollowed() { for (n in dao.followed()) runCatching { refresh(n.path, notify = true) } }
 
     private fun notifyChange(n: Note, before: String) {
         val added = LineMerge.changedLines(before, n.content).size
-        val removed = LineMerge.removedCount(before, n.content)
+        // Une ligne modifiée (case cochée…) apparaît comme retirée puis ajoutée : on ne compte que les vrais retraits.
+        val removed = (LineMerge.removedCount(before, n.content) - added).coerceAtLeast(0)
         val parts = buildList {
             if (added > 0) add(if (added == 1) "1 ligne ajoutée ou modifiée" else "$added lignes ajoutées ou modifiées")
             if (removed > 0) add(if (removed == 1) "1 retirée" else "$removed retirées")

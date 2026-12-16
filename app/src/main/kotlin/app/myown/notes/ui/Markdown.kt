@@ -120,11 +120,17 @@ object Md {
 
     /** Aperçu d'une ligne pour les cartes de la liste (sans syntaxe). */
     fun plain(line: String): String {
-        task.find(line)?.let { return (if (it.groupValues[2] != " ") "☑ " else "☐ ") + it.groupValues[3] }
-        heading.find(line)?.let { return it.groupValues[2] }
-        bullet.find(line)?.let { return "• " + it.groupValues[2] }
-        return line.removePrefix(">").replace(Regex("[*_`~]"), "").trim()
+        task.find(line)?.let { return (if (it.groupValues[2] != " ") "☑ " else "☐ ") + strip(it.groupValues[3]) }
+        heading.find(line)?.let { return strip(it.groupValues[2]) }
+        bullet.find(line)?.let { return "• " + strip(it.groupValues[2]) }
+        return strip(line.trimStart().removePrefix(">"))
     }
+
+    /** Lignes sans contenu lisible en aperçu : séparateurs et clôtures de code. */
+    fun isDecoration(line: String): Boolean = line.trim().let { it.startsWith("```") || it.matches(Regex("([-*_])\\s*(\\1\\s*){2,}")) }
+
+    private val mdLink = Regex("!?\\[([^\\]]*)]\\([^)]*\\)")
+    private fun strip(s: String) = s.replace(mdLink, "$1").replace(Regex("[*_`~]"), "").trim()
 }
 
 /**
@@ -132,8 +138,11 @@ object Md {
  * [onToggle] : coche une case (null en lecture seule).
  */
 @Composable
-fun MarkdownView(text: String, highlight: Set<Int>, onToggle: ((Int) -> Unit)?, modifier: Modifier = Modifier) {
-    val blocks = remember(text) { Md.parse(text) }
+fun MarkdownView(text: String, highlight: Set<Int>, onToggle: ((Int) -> Unit)?, modifier: Modifier = Modifier, title: String? = null) {
+    // Un « # Titre » en tête qui répète le titre affiché au-dessus est masqué (convention de Nextcloud Notes).
+    val blocks = remember(text, title) {
+        Md.parse(text).let { bs -> if (title != null && (bs.firstOrNull() as? MdBlock.Heading)?.text?.trim() == title.trim()) bs.drop(1) else bs }
+    }
     val cs = MaterialTheme.colorScheme
     val ty = MaterialTheme.typography
     val hl = cs.tertiaryContainer.copy(alpha = 0.55f)

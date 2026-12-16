@@ -173,7 +173,7 @@ private fun NoteCard(n: Note, grid: Boolean, onClick: () -> Unit, onDelete: () -
     var menu by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val preview = remember(n.content) {
-        n.body.lineSequence().map { it.trimEnd() }.filter { it.isNotBlank() }.dropWhile { Md.plain(it) == n.title }.take(if (grid) 8 else 3).map(Md::plain).toList()
+        n.body.lineSequence().map { it.trimEnd() }.filter { it.isNotBlank() && !Md.isDecoration(it) }.dropWhile { Md.plain(it) == n.title }.take(if (grid) 8 else 3).map(Md::plain).toList()
     }
     Box {
         Card(

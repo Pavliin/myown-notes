@@ -85,7 +85,11 @@ private fun AppNav(app: NotesApp, pendingNote: MutableState<String?>) {
     })
     val scope = rememberCoroutineScope()
     LaunchedEffect(pendingNote.value) {
-        pendingNote.value?.let { nav.navigate("note?path=${Uri.encode(it)}&edit=false"); pendingNote.value = null }
+        pendingNote.value?.let {
+            // Ouverture depuis une notification : la note remplace ce qui était ouvert, retour = liste.
+            nav.navigate("note?path=${Uri.encode(it)}&edit=false") { popUpTo("main") }
+            pendingNote.value = null
+        }
     }
     NavHost(nav, startDestination = "main") {
         composable("main") {

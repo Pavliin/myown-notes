@@ -59,4 +59,11 @@ class MarkdownTest {
         assertEquals("**gras**", EditorTools.wrap(TextFieldValue("gras", TextRange(0, 4)), "**").text)
         assertEquals("## Titre", EditorTools.linePrefix(TextFieldValue("Titre", TextRange(2)), "## ").text)
     }
+
+    @Test fun plainPreview() {
+        assertEquals("• Livre de dessin", Md.plain("- Livre de **dessin**"))
+        assertEquals("Voir le dépôt et la doc", Md.plain("Voir [le dépôt](https://x) et la doc"))
+        assertEquals("☐ Lait frais", Md.plain("- [ ] Lait *frais*"))
+        assertTrue(Md.isDecoration("---") && Md.isDecoration("```kotlin") && !Md.isDecoration("-- note"))
+    }
 }
