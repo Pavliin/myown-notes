@@ -148,14 +148,7 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
 
     // ------------------------------------------------------------ Synchronisation
 
-    fun requestSync() {
-        val req = OneTimeWorkRequestBuilder<NotesSyncWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 20, TimeUnit.SECONDS)
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork("sync-now", ExistingWorkPolicy.APPEND_OR_REPLACE, req)
-    }
+    fun requestSync() = app.myown.core.android.util.SyncNow.request(context, NotesSyncWorker::class.java, 20)
 
     fun schedulePeriodic() {
         val req = PeriodicWorkRequestBuilder<NotesSyncWorker>(15, TimeUnit.MINUTES)
@@ -175,6 +168,7 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
             _state.value = SyncState.Idle
             return true
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             _state.value = SyncState.Failed(describe(e))
             if (e is DavException && e.code == 401) throw e
             return false
