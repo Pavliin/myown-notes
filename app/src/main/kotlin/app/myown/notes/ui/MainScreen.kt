@@ -1,0 +1,215 @@
+package app.myown.notes.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.myown.core.android.ui.EmptyState
+import app.myown.core.android.util.Dates
+import app.myown.notes.data.Note
+import app.myown.notes.data.NotesRepository
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings: () -> Unit) {
+    val state by vm.state.collectAsState()
+    val tab by vm.tab.collectAsState()
+    val query by vm.query.collectAsState()
+    val sync by vm.syncState.collectAsState()
+    val grid by vm.app.prefs.grid.collectAsState()
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var searching by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        vm.messages.collect { m ->
+            when (m) {
+                is UiMessage.Deleted -> if (snackbar.showSnackbar("« ${m.note.title} » supprimée", "Annuler", withDismissAction = true) == SnackbarResult.ActionPerformed) vm.restore(m.note)
+                is UiMessage.Error -> snackbar.showSnackbar(m.text)
+            }
+        }
+    }
+    LaunchedEffect(state.tabs) { if (tab !in state.tabs) vm.tab.value = Tab.All }
+
+    Scaffold(
+        topBar = {
+            Column {
+                if (searching) {
+                    TopAppBar(
+                        navigationIcon = { IconButton(onClick = { searching = false; vm.query.value = "" }) { Icon(Icons.Outlined.ArrowBack, "Fermer la recherche") } },
+                        title = {
+                            TextField(query, { vm.query.value = it }, placeholder = { Text("Rechercher dans les notes") }, singleLine = true,
+                                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                                colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
+                        },
+                        actions = { if (query.isNotEmpty()) IconButton(onClick = { vm.query.value = "" }) { Icon(Icons.Outlined.Close, "Effacer") } },
+                    )
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                } else {
+                    TopAppBar(
+                        title = { Text("Notes") },
+                        actions = {
+                            if (sync is NotesRepository.SyncState.Failed) Icon(Icons.Outlined.CloudOff, "Hors ligne", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, "Rechercher") }
+                            IconButton(onClick = { vm.app.prefs.setGrid(!grid) }) { Icon(if (grid) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView, if (grid) "Affichage en liste" else "Affichage en grille") }
+                            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Réglages") }
+                        },
+                    )
+                }
+                if (state.tabs.size > 1) {
+                    PrimaryScrollableTabRow(selectedTabIndex = state.tabs.indexOf(tab).coerceAtLeast(0), edgePadding = 12.dp, divider = {}) {
+                        state.tabs.forEach { t ->
+                            Tab(selected = t == tab, onClick = { vm.tab.value = t }, text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (t == Tab.Shared) { Icon(Icons.Outlined.People, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
+                                    Text(if (t is Tab.Tag) "#" + t.label else t.label)
+                                }
+                            })
+                        }
+                    }
+                }
+            }
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(onClick = { scope.launch { onOpen(vm.newNote(), true) } }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Note") })
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { pad ->
+        PullToRefreshBox(isRefreshing = sync is NotesRepository.SyncState.Running, onRefresh = { vm.refresh() }, modifier = Modifier.padding(pad).fillMaxSize()) {
+            if (state.loaded && state.notes.isEmpty()) {
+                EmptyState(Icons.AutoMirrored.Outlined.StickyNote2,
+                    if (query.isNotBlank()) "Aucun résultat" else if (tab == Tab.Shared) "Aucune note partagée" else "Aucune note",
+                    if (query.isBlank() && tab == Tab.All) "Touchez « Note » pour commencer." else null)
+            } else {
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(if (grid) 2 else 1),
+                    contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 96.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalItemSpacing = 10.dp,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(state.notes, key = { it.path }) { n -> NoteCard(n, grid, onClick = { onOpen(n.path, false) }, onDelete = { vm.delete(n.path) }, onFavorite = { vm.setFavorite(n.path, !n.favorite) }) }
+                }
+            }
+        }
+    }
+}
+
+fun Note.showUnseen() = (sharedWithMe || sharedOut || followed) && unseen
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun NoteCard(n: Note, grid: Boolean, onClick: () -> Unit, onDelete: () -> Unit, onFavorite: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val cs = MaterialTheme.colorScheme
+    val preview = remember(n.content) {
+        n.body.lineSequence().map { it.trimEnd() }.filter { it.isNotBlank() }.dropWhile { Md.plain(it) == n.title }.take(if (grid) 8 else 3).map(Md::plain).toList()
+    }
+    Box {
+        Card(
+            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu = true }),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerHigh),
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (n.showUnseen()) { Surface(shape = CircleShape, color = cs.tertiary, modifier = Modifier.size(8.dp)) {}; Spacer(Modifier.width(6.dp)) }
+                    Text(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (n.favorite) Icon(Icons.Filled.Star, "Favori", Modifier.size(16.dp), tint = cs.primary)
+                }
+                preview.forEach { l ->
+                    Text(l, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = if (grid) 2 else 1, overflow = TextOverflow.Ellipsis)
+                }
+                val tags = n.tags
+                if (tags.isNotEmpty() || n.sharedWithMe || n.sharedOut || n.followed) {
+                    Spacer(Modifier.size(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (n.sharedWithMe || n.sharedOut) Icon(Icons.Outlined.People, if (n.sharedWithMe) "Partagée avec moi" else "Partagée", Modifier.size(15.dp), tint = cs.onSurfaceVariant)
+                        if (n.followed) Icon(Icons.Outlined.Visibility, "Suivie", Modifier.size(15.dp), tint = cs.onSurfaceVariant)
+                        tags.take(4).forEach { t ->
+                            Surface(shape = RoundedCornerShape(6.dp), color = cs.secondaryContainer) {
+                                Text("#$t", style = MaterialTheme.typography.labelSmall, color = cs.onSecondaryContainer, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                            }
+                        }
+                    }
+                }
+                if (!grid) Text(Dates.relativeDay(Instant.ofEpochMilli(n.modified).atZone(ZoneId.systemDefault()).toLocalDate()) + (n.owner?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+        DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem(text = { Text(if (n.favorite) "Retirer des favoris" else "Ajouter aux favoris") }, onClick = { menu = false; onFavorite() })
+            if (!n.sharedWithMe) DropdownMenuItem(text = { Text("Supprimer") }, onClick = { menu = false; onDelete() })
+        }
+    }
+}

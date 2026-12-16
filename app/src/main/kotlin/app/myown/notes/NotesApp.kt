@@ -1,0 +1,66 @@
+package app.myown.notes
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import app.myown.core.android.auth.AccountStore
+import app.myown.core.android.ui.UiPrefs
+import app.myown.core.android.util.ReminderHost
+import app.myown.notes.data.NotesDb
+import app.myown.notes.data.NotesRepository
+import app.myown.notes.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+class NotesApp : Application(), ReminderHost {
+    val userAgent by lazy { "MyOwn Notes/${BuildConfig.VERSION_NAME} (Android)" }
+    val store by lazy { AccountStore(this, userAgent) }
+    val uiPrefs by lazy { UiPrefs(this) }
+    val prefs by lazy { NotesPrefs(this) }
+    val db by lazy { NotesDb.create(this) }
+    val repository by lazy { NotesRepository(this, db, store) }
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var poll: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                if (store.current.value == null) return
+                repository.requestSync()
+                // Appli ouverte : les notes suivies sont vérifiées toutes les 20 secondes.
+                poll = scope.launch { while (isActive) { delay(20_000); repository.refreshFollowed() } }
+            }
+            override fun onStop(owner: LifecycleOwner) { poll?.cancel(); poll = null }
+        })
+        if (store.current.value != null) repository.schedulePeriodic()
+    }
+
+    override fun rescheduleReminders() {}
+    override val notificationIcon: Int get() = R.drawable.ic_notification
+    override fun launchIntent(context: Context, deepLink: String?): Intent =
+        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NOTE, deepLink)
+}
+
+enum class SortOrder(val label: String) { MODIFIED("Date de modification"), TITLE("Titre") }
+
+class NotesPrefs(context: Context) {
+    private val p = context.getSharedPreferences("notes", Context.MODE_PRIVATE)
+    /** Étiquettes affichées en onglets (null = automatique : les plus utilisées). */
+    val pinnedTags = MutableStateFlow(p.getString("pinned", null)?.split('\u0001')?.filter { it.isNotEmpty() })
+    val sort = MutableStateFlow(runCatching { SortOrder.valueOf(p.getString("sort", "")!!) }.getOrDefault(SortOrder.MODIFIED))
+    val grid = MutableStateFlow(p.getBoolean("grid", true))
+
+    fun setPinned(tags: List<String>?) { p.edit().putString("pinned", tags?.joinToString("\u0001")).apply(); pinnedTags.value = tags }
+    fun setSort(s: SortOrder) { p.edit().putString("sort", s.name).apply(); sort.value = s }
+    fun setGrid(g: Boolean) { p.edit().putBoolean("grid", g).apply(); grid.value = g }
+}

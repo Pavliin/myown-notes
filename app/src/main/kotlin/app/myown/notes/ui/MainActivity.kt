@@ -1,0 +1,143 @@
+package app.myown.notes.ui
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import app.myown.core.android.auth.LoginScreen
+import app.myown.core.android.ui.MyOwnTheme
+import app.myown.core.android.ui.SectionHeader
+import app.myown.core.android.ui.SettingsScreen
+import app.myown.notes.BuildConfig
+import app.myown.notes.NotesApp
+import app.myown.notes.SortOrder
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    private val pendingNote = mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val app = application as NotesApp
+        pendingNote.value = intent.getStringExtra(EXTRA_NOTE)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        setContent {
+            MyOwnTheme(app.uiPrefs) {
+                val account by app.store.current.collectAsState()
+                if (account == null) {
+                    LoginScreen("Notes", Icons.AutoMirrored.Outlined.StickyNote2, app.store, app.userAgent)
+                } else {
+                    LaunchedEffect(account) { app.repository.requestSync(); app.repository.schedulePeriodic() }
+                    AppNav(app, pendingNote)
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(EXTRA_NOTE)?.let { pendingNote.value = it }
+    }
+
+    companion object { const val EXTRA_NOTE = "note" }
+}
+
+@Composable
+private fun AppNav(app: NotesApp, pendingNote: MutableState<String?>) {
+    val nav = rememberNavController()
+    val vm: NotesViewModel = viewModel(factory = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = NotesViewModel(app) as T
+    })
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pendingNote.value) {
+        pendingNote.value?.let { nav.navigate("note?path=${Uri.encode(it)}&edit=false"); pendingNote.value = null }
+    }
+    NavHost(nav, startDestination = "main") {
+        composable("main") {
+            MainScreen(vm, onOpen = { p, isNew -> nav.navigate("note?path=${Uri.encode(p)}&edit=$isNew") }, onSettings = { nav.navigate("settings") })
+        }
+        composable(
+            "note?path={path}&edit={edit}",
+            arguments = listOf(
+                navArgument("path") { type = NavType.StringType },
+                navArgument("edit") { type = NavType.BoolType; defaultValue = false },
+            ),
+        ) { e ->
+            NoteScreen(vm, e.arguments!!.getString("path")!!, e.arguments!!.getBoolean("edit"), onClose = { nav.popBackStack() })
+        }
+        composable("settings") {
+            SettingsScreen(
+                app.store, app.uiPrefs, BuildConfig.VERSION_NAME,
+                onBack = { nav.popBackStack() },
+                onLogout = { scope.launch { app.repository.clearLocal(); app.store.clear() } },
+            ) { NotesSettings(app, vm) }
+        }
+    }
+}
+
+@Composable
+private fun NotesSettings(app: NotesApp, vm: NotesViewModel) {
+    val state by vm.state.collectAsState()
+    val pinned by app.prefs.pinnedTags.collectAsState()
+    val sort by app.prefs.sort.collectAsState()
+    var sortMenu by remember { mutableStateOf(false) }
+    SectionHeader("Notes")
+    ListItem(headlineContent = { Text("Dossier des notes") }, supportingContent = { Text(app.repository.notesRoot + " (réglé dans Notes sur le web)") })
+    Box {
+        ListItem(headlineContent = { Text("Tri") }, supportingContent = { Text(sort.label) }, modifier = Modifier.clickable { sortMenu = true })
+        DropdownMenu(sortMenu, { sortMenu = false }) {
+            SortOrder.entries.forEach { s -> DropdownMenuItem(text = { Text(s.label) }, onClick = { app.prefs.setSort(s); sortMenu = false }) }
+        }
+    }
+    SectionHeader("Onglets")
+    ListItem(
+        headlineContent = { Text("Automatique") },
+        supportingContent = { Text("Les 8 étiquettes les plus utilisées") },
+        trailingContent = { Switch(pinned == null, { auto -> app.prefs.setPinned(if (auto) null else state.allTags.take(8).map { it.first }) }) },
+    )
+    if (pinned != null) state.allTags.forEach { (tag, count) ->
+        val on = tag in pinned!!
+        ListItem(
+            headlineContent = { Text("#$tag") },
+            supportingContent = { Text(if (count == 1) "1 note" else "$count notes") },
+            trailingContent = { Switch(on, { v -> app.prefs.setPinned(if (v) pinned!! + tag else pinned!! - tag) }) },
+            modifier = Modifier.clickable { app.prefs.setPinned(if (on) pinned!! - tag else pinned!! + tag) },
+        )
+    }
+}

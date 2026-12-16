@@ -1,0 +1,89 @@
+package app.myown.notes.data
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import app.myown.notes.NotesApp
+import app.myown.notes.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * « Suivi en direct » : pendant les courses, vérifie les notes suivies toutes les 20 secondes,
+ * même écran éteint, et notifie chaque changement. S'arrête seul au bout de 3 heures, ou depuis
+ * sa notification. Ce n'est pas du temps réel (Nextcloud ne pousse rien aux applis tierces) mais
+ * le délai reste de l'ordre de la demi-minute.
+ */
+class LiveFollowService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        ensureChannel(this)
+        val stop = PendingIntent.getService(this, 1, Intent(this, LiveFollowService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
+        val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 2, it, PendingIntent.FLAG_IMMUTABLE) }
+        val n = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Suivi en direct des notes")
+            .setContentText("Vérification toutes les 20 secondes")
+            .setOngoing(true)
+            .setContentIntent(open)
+            .addAction(0, "Arrêter", stop)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        ServiceCompat.startForeground(this, 42, n, if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
+        running.value = true
+        val repo = (application as NotesApp).repository
+        scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
+        scope.launch {
+            val end = System.currentTimeMillis() + MAX_MS
+            while (isActive && System.currentTimeMillis() < end) {
+                if (repo.dao.followed().isEmpty()) break
+                repo.refreshFollowed()
+                delay(20_000)
+            }
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        running.value = false
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL = "live_follow"
+        private const val ACTION_STOP = "stop"
+        private const val MAX_MS = 3 * 60 * 60 * 1000L
+        val running = MutableStateFlow(false)
+
+        fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, LiveFollowService::class.java))
+        fun stop(context: Context) { context.startService(Intent(context, LiveFollowService::class.java).setAction(ACTION_STOP)) }
+
+        private fun ensureChannel(context: Context) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.getSystemService(NotificationManager::class.java)
+                    .createNotificationChannel(NotificationChannel(CHANNEL, "Suivi en direct", NotificationManager.IMPORTANCE_LOW))
+            }
+        }
+    }
+}

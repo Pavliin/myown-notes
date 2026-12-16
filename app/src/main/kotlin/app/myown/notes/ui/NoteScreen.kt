@@ -1,0 +1,355 @@
+package app.myown.notes.ui
+
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.FormatIndentDecrease
+import androidx.compose.material.icons.automirrored.filled.FormatIndentIncrease
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.FormatQuote
+import androidx.compose.material.icons.filled.FormatStrikethrough
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Title
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import app.myown.core.text.FrontMatter
+import app.myown.core.text.LineMerge
+import app.myown.notes.data.LiveFollowService
+import app.myown.notes.data.Note
+import app.myown.notes.data.NotesRepository
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Une note : aperçu Markdown (cases cliquables, changements surlignés) ou édition avec barre
+ * d'outils. Le contenu est enregistré localement au fil de la frappe et envoyé au serveur ;
+ * une note ouverte est relue toutes les 15 secondes et fusionnée avec la saisie en cours.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, onClose: () -> Unit) {
+    val repo = vm.repo
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var path by remember { mutableStateOf(initialPath) }
+    val note by remember(path) { repo.dao.observeOne(path) }.collectAsState(initial = null)
+    var loaded by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(startEditing) }
+    var body by remember { mutableStateOf(TextFieldValue("")) }
+    var title by remember { mutableStateOf("") }
+    // Dernier contenu écrit ou reçu : distingue une modification venue d'ailleurs de la saisie.
+    var synced by remember { mutableStateOf("") }
+    var seenAtOpen by remember { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
+    var addTag by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val live by LiveFollowService.running.collectAsState()
+    val focus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        val n = repo.dao.observeOne(initialPath).first { it != null }!!
+        body = TextFieldValue(n.body)
+        title = n.title
+        synced = n.content
+        seenAtOpen = n.seenContent?.takeIf { n.showUnseen() }
+        loaded = true
+        if (startEditing) { delay(150); runCatching { focus.requestFocus() } }
+    }
+
+    /** Contenu complet : l'en-tête YAML actuel de la note suivi du texte édité. */
+    fun fullContent(n: Note, b: String): String {
+        val c = n.content.replace("\r\n", "\n")
+        val split = FrontMatter.split(c)
+        return if (split.yamlLines == null) b else c.substring(0, c.length - split.body.length) + b
+    }
+
+    // Changement venu du serveur pendant que la note est ouverte : fusion avec la saisie.
+    LaunchedEffect(note?.content) {
+        val n = note ?: return@LaunchedEffect
+        if (!loaded || n.content == synced) return@LaunchedEffect
+        val mine = fullContent(n, body.text)
+        val merged = if (mine == synced) n.content else LineMerge.merge(synced, mine, n.content).text
+        synced = n.content
+        val newBody = FrontMatter.body(merged)
+        if (newBody != body.text) {
+            val sel = body.selection.start.coerceAtMost(newBody.length)
+            body = TextFieldValue(newBody, androidx.compose.ui.text.TextRange(sel))
+        }
+        if (merged != n.content) { repo.saveContent(path, merged); synced = merged }
+    }
+
+    // Enregistrement local après une courte pause de frappe, puis envoi.
+    LaunchedEffect(body.text) {
+        val n = note ?: return@LaunchedEffect
+        if (!loaded) return@LaunchedEffect
+        val full = fullContent(n, body.text)
+        if (full == n.content) return@LaunchedEffect
+        delay(800)
+        repo.saveContent(path, full)
+        synced = full
+        delay(1500)
+        repo.requestSync()
+    }
+
+    // Note ouverte : relue régulièrement (modifications du conjoint pendant les courses…).
+    LaunchedEffect(path) {
+        while (true) { delay(15_000); runCatching { repo.refresh(path, notify = false) } }
+    }
+
+    fun finish() {
+        scope.launch {
+            withContext(NonCancellable) {
+                note?.let { n ->
+                    val full = fullContent(n, body.text)
+                    if (full != n.content) repo.saveContent(path, full)
+                    // Titre laissé par défaut : on prend la première ligne du texte, comme Notes sur le web.
+                    val wanted = if (title.trim() == n.title && n.title.startsWith("Nouvelle note")) NotesRepository.firstLine(body.text).ifBlank { title } else title
+                    if (wanted.isNotBlank() && wanted.trim() != n.title) path = repo.rename(path, wanted)
+                    if (n.body.isBlank() && body.text.isBlank() && FrontMatter.tags(n.content).isEmpty() && n.etag == null) repo.delete(path)
+                    else repo.markSeen(path)
+                }
+                repo.requestSync()
+            }
+            onClose()
+        }
+    }
+    BackHandler { if (editing && !startEditing) editing = false else finish() }
+    DisposableEffect(Unit) { onDispose { scope.launch(NonCancellable) { repo.markSeen(path) } } }
+
+    val n = note
+    val readOnly = n?.canWrite == false
+    val highlight = remember(seenAtOpen, body.text) {
+        seenAtOpen?.let { LineMerge.changedLines(FrontMatter.body(it), body.text) } ?: emptySet()
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = { IconButton(onClick = { finish() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                title = {},
+                actions = {
+                    if (!readOnly) IconButton(onClick = { editing = !editing; if (editing) scope.launch { delay(100); runCatching { focus.requestFocus() } } }) {
+                        Icon(if (editing) Icons.Filled.Check else Icons.Outlined.Edit, if (editing) "Terminer l'édition" else "Modifier")
+                    }
+                    if (n != null && !n.sharedWithMe) IconButton(onClick = { sharing = true }) { Icon(Icons.Outlined.PersonAdd, "Partager") }
+                    if (n != null) IconButton(onClick = { vm.setFavorite(path, !n.favorite) }) {
+                        Icon(if (n.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder, if (n.favorite) "Retirer des favoris" else "Ajouter aux favoris")
+                    }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Plus") }
+                    DropdownMenu(menu, { menu = false }) {
+                        n?.let { nn ->
+                            DropdownMenuItem(text = { Text(if (nn.followed) "Ne plus suivre" else "Suivre cette note") }, onClick = {
+                                menu = false; scope.launch { repo.setFollowed(path, !nn.followed) }
+                            })
+                            if (nn.followed || live) DropdownMenuItem(
+                                text = { Text(if (live) "Arrêter le suivi en direct" else "Suivi en direct (courses)") },
+                                onClick = {
+                                    menu = false
+                                    if (live) LiveFollowService.stop(context) else scope.launch { if (!nn.followed) repo.setFollowed(path, true); LiveFollowService.start(context) }
+                                },
+                            )
+                            DropdownMenuItem(text = { Text("Envoyer le texte") }, onClick = {
+                                menu = false
+                                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                                    .putExtra(Intent.EXTRA_SUBJECT, nn.title).putExtra(Intent.EXTRA_TEXT, body.text), null))
+                            })
+                            if (!nn.sharedWithMe) DropdownMenuItem(text = { Text("Supprimer") }, onClick = { menu = false; confirmDelete = true })
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (editing && !readOnly) Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding().navigationBarsPadding()) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
+                    Tool(Icons.Filled.CheckBox, "Case à cocher") { body = EditorTools.linePrefix(body, "- [ ] ") }
+                    Tool(Icons.AutoMirrored.Filled.FormatListBulleted, "Liste") { body = EditorTools.linePrefix(body, "- ") }
+                    Tool(Icons.Filled.FormatListNumbered, "Liste numérotée") { body = EditorTools.linePrefix(body, "1. ") }
+                    Tool(Icons.Filled.Title, "Titre") { body = EditorTools.linePrefix(body, "## ") }
+                    Tool(Icons.Filled.FormatBold, "Gras") { body = EditorTools.wrap(body, "**") }
+                    Tool(Icons.Filled.FormatItalic, "Italique") { body = EditorTools.wrap(body, "*") }
+                    Tool(Icons.Filled.FormatStrikethrough, "Barré") { body = EditorTools.wrap(body, "~~") }
+                    Tool(Icons.Filled.FormatQuote, "Citation") { body = EditorTools.linePrefix(body, "> ") }
+                    Tool(Icons.Filled.Code, "Code") { body = EditorTools.wrap(body, "`") }
+                    Tool(Icons.Filled.Link, "Lien") { body = EditorTools.link(body) }
+                    Tool(Icons.AutoMirrored.Filled.FormatIndentIncrease, "Indenter") { body = EditorTools.indent(body, false) }
+                    Tool(Icons.AutoMirrored.Filled.FormatIndentDecrease, "Désindenter") { body = EditorTools.indent(body, true) }
+                }
+            }
+        },
+    ) { pad ->
+        if (!loaded || n == null) return@Scaffold
+        Column(Modifier.padding(pad).fillMaxSize().then(if (editing) Modifier else Modifier.verticalScroll(rememberScrollState()))) {
+            if (editing && !n.sharedWithMe) {
+                TextField(title, { title = it }, placeholder = { Text("Titre") }, singleLine = true, textStyle = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { runCatching { focus.requestFocus() } }))
+            } else {
+                Text(n.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+            // Bandeau : partage, lecture seule, changements depuis la dernière visite.
+            val infos = buildList {
+                if (n.sharedWithMe) add((if (readOnly) "Lecture seule · " else "") + "Partagée par ${n.owner ?: "un autre compte"}")
+                if (highlight.isNotEmpty() && !editing) add(if (highlight.size == 1) "1 ligne a changé depuis votre dernière visite" else "${highlight.size} lignes ont changé depuis votre dernière visite")
+            }
+            infos.forEach { Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (readOnly && it.startsWith("Lecture")) { Icon(Icons.Outlined.Lock, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.width(4.dp)) }
+                Text(it, style = MaterialTheme.typography.labelMedium, color = if (it.contains("changé")) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
+            } }
+            // Étiquettes (en-tête YAML `tags:`).
+            val tags = n.tags
+            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                tags.forEach { t ->
+                    InputChip(selected = false, onClick = {
+                        if (!readOnly && editing) scope.launch {
+                            val content = FrontMatter.withTags(fullContent(n, body.text), tags - t)
+                            repo.saveContent(path, content); synced = content
+                        }
+                    }, label = { Text("#$t") }, trailingIcon = if (!readOnly && editing) ({ Icon(Icons.Outlined.Close, "Retirer", Modifier.size(16.dp)) }) else null)
+                }
+                if (!readOnly) AssistChip(onClick = { addTag = true }, label = { Text("Étiquette") }, leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)) })
+            }
+            HorizontalDivider(Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            if (editing) {
+                TextField(
+                    body, { new -> body = EditorTools.onChange(body, new) },
+                    placeholder = { Text("Écrivez… (Markdown : - [ ] pour une case à cocher)") },
+                    modifier = Modifier.fillMaxSize().focusRequester(focus),
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+            } else {
+                if (body.text.isBlank()) Text("Note vide. Touchez le crayon pour écrire.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                MarkdownView(body.text, highlight, onToggle = if (readOnly) null else { line -> body = body.copy(text = Md.toggleTask(body.text, line)) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 64.dp))
+            }
+        }
+    }
+
+    if (sharing && n != null) ShareSheet(vm, path, onDismiss = { sharing = false })
+    if (addTag && n != null) TagDialog(vm.state.value.allTags.map { it.first }.filter { it !in n.tags }, onDismiss = { addTag = false }) { t ->
+        addTag = false
+        scope.launch {
+            val clean = t.trim().removePrefix("#")
+            if (clean.isNotEmpty()) {
+                val content = FrontMatter.withTags(fullContent(n, body.text), n.tags + clean)
+                repo.saveContent(path, content); synced = content
+            }
+        }
+    }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Supprimer cette note ?") },
+        text = { Text(if (n?.sharedOut == true) "Elle est partagée : les autres comptes n'y auront plus accès. Elle reste récupérable dans la corbeille Nextcloud." else "Elle reste récupérable dans la corbeille Nextcloud.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete(path); onClose() }) { Text("Supprimer") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
+    )
+}
+
+@Composable
+private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick) { Icon(icon, label) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagDialog(suggestions: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ajouter une étiquette") },
+        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onPick(text) }) { Text("Ajouter") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+        text = {
+            Column {
+                OutlinedTextField(text, { text = it.replace(",", "") }, singleLine = true, placeholder = { Text("courses, maison…") },
+                    modifier = Modifier.focusRequester(focus), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) onPick(text) }))
+                val filtered = suggestions.filter { text.isBlank() || it.contains(text.trim(), true) }.take(12)
+                if (filtered.isNotEmpty()) FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    filtered.forEach { s -> AssistChip(onClick = { onPick(s) }, label = { Text("#$s") }) }
+                }
+            }
+        },
+    )
+    LaunchedEffect(Unit) { delay(100); runCatching { focus.requestFocus() } }
+}
