@@ -237,7 +237,8 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
             }
         }
         walk(root, "", 0)
-        val shared = runCatching { ocs.sharedWithMe() }.getOrDefault(emptyList())
+        val sharedResult = runCatching { ocs.sharedWithMe() }
+        val shared = sharedResult.getOrDefault(emptyList())
         val sharedInfo = HashMap<String, Share>()
         for (s in shared) {
             val target = s.fileTarget.trim('/')
@@ -277,7 +278,8 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
                 if (m != local) dao.upsert(m)
             }
         }
-        for (n in dao.all()) if (n.pending == Pending.NONE && n.path !in seen) dao.delete(n.path)
+        // Sans la liste des partages (erreur passagère), on ne supprime pas les notes partagées avec moi.
+        for (n in dao.all()) if (n.pending == Pending.NONE && n.path !in seen && (sharedResult.isSuccess || !n.sharedWithMe)) dao.delete(n.path)
     }
 
     /** Relit une note si elle a changé sur le serveur (note ouverte, notes suivies). */
