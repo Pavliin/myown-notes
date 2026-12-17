@@ -1,5 +1,7 @@
 # Notes (MyOwn)
 
+[![CI](https://github.com/Pavliin/myown-notes/actions/workflows/ci.yml/badge.svg)](https://github.com/Pavliin/myown-notes/actions/workflows/ci.yml)
+
 Appli Android de notes pour **Nextcloud**, conçue dans le cadre de [MyOwn](https://github.com/Pavliin/MyOwn) : les notes sont les fichiers Markdown du dossier de l'appli Notes (`Notes/` par défaut), lus et écrits en WebDAV. Elles restent donc lisibles et modifiables dans Notes et Fichiers sur le web.
 
 **Nextcloud uniquement** : l'appli s'appuie sur des fonctions propres à Nextcloud (dossier et réglages de l'appli Notes, partage, recherche de comptes). Elle ne fonctionne pas avec un autre serveur WebDAV.
