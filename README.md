@@ -1,6 +1,8 @@
 # Notes (MyOwn)
 
-Appli Android de notes branchée directement sur Nextcloud : les notes sont les fichiers Markdown du dossier de l'appli Notes (`Notes/` par défaut), lus et écrits en WebDAV. Elles restent donc lisibles et modifiables dans Notes et Fichiers sur le web.
+Appli Android de notes pour **Nextcloud**, conçue dans le cadre de [MyOwn](https://github.com/Pavliin/MyOwn) : les notes sont les fichiers Markdown du dossier de l'appli Notes (`Notes/` par défaut), lus et écrits en WebDAV. Elles restent donc lisibles et modifiables dans Notes et Fichiers sur le web.
+
+**Nextcloud uniquement** : l'appli s'appuie sur des fonctions propres à Nextcloud (dossier et réglages de l'appli Notes, partage, recherche de comptes). Elle ne fonctionne pas avec un autre serveur WebDAV.
 
 - **Aperçu Markdown** avec **cases à cocher cliquables** ; **édition** avec barre d'outils (case, liste, titre, gras, italique, barré, citation, code, lien, indentation). Entrée prolonge une liste ou une liste de cases ; Entrée sur un élément vide termine la liste.
 - **Étiquettes** dans un en-tête YAML (`tags: [courses, maison]`), affichées en **onglets**. Onglets automatiques (les 8 étiquettes les plus utilisées) ou choisis dans les réglages.
