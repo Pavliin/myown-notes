@@ -120,6 +120,7 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
     var addTag by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val live by LiveFollowService.running.collectAsState()
+    val vmState by vm.state.collectAsState()
     val focus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -322,7 +323,7 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
     }
 
     if (sharing && n != null) ShareSheet(vm, path, onDismiss = { sharing = false })
-    if (addTag && n != null) TagDialog(vm.state.value.allTags.map { it.first }.filter { it !in n.tags }, onDismiss = { addTag = false }) { t ->
+    if (addTag && n != null) TagDialog(vmState.allTags.map { it.first }.filter { it !in n.tags }, onDismiss = { addTag = false }) { t ->
         addTag = false
         scope.launch {
             val clean = t.trim().removePrefix("#")
