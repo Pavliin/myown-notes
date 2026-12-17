@@ -1,0 +1,23 @@
+Une appli de notes Android pour Nextcloud. Vos notes restent de simples fichiers Markdown dans le dossier de l'appli Notes : lisibles et modifiables aussi dans Notes et Fichiers sur le web. Pas de compte chez nous, pas de serveur intermédiaire, pas de publicité, pas de pistage.
+
+<b>Écrire et relire</b>
+• Aperçu Markdown avec cases à cocher cliquables.
+• Barre d'outils d'édition : case, liste, titre, gras, italique, barré, citation, code, lien, indentation.
+• Entrée prolonge une liste ; Entrée sur un élément vide la termine.
+
+<b>Ranger</b>
+• Étiquettes affichées en onglets, automatiques ou choisis.
+• Recherche, favoris, grille ou liste, tri.
+
+<b>Partager</b>
+• Partage avec un compte ou un groupe, en lecture seule ou en modification.
+• Les notes partagées avec vous ont leur onglet.
+• Suivez une note (une liste de courses, par exemple) : notification quand quelqu'un la modifie, lignes changées surlignées à l'ouverture. Un suivi en direct est possible pendant les courses.
+
+<b>Fiable</b>
+• Fonctionne hors ligne : tout est enregistré sur le téléphone, puis synchronisé.
+• Deux personnes qui modifient la même note gardent chacune leurs ajouts : la fusion se fait ligne à ligne.
+
+<b>Nécessite Nextcloud</b> avec l'appli Notes. La connexion se fait dans le navigateur (SSO compris) : l'appli ne voit jamais votre mot de passe.
+
+Logiciel libre (AGPL-3.0), conçu dans le cadre de MyOwn, un cloud personnel auto-hébergé pour la famille et les amis. Code source : https://github.com/Pavliin/myown-notes

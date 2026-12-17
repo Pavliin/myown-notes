@@ -18,15 +18,16 @@ Appli Android de notes pour **Nextcloud**, conçue dans le cadre de [MyOwn](http
 
 ## Construire
 
-Ce dépôt se construit avec la bibliothèque commune clonée à côté :
+La bibliothèque commune est le sous-module `core/`, figé sur un commit :
 
-```text
-Workspace/
-├── myown-android-core/
-└── myown-notes/
+```bash
+git clone --recurse-submodules https://github.com/Pavliin/myown-notes.git
 ```
 
-Pré-requis : JDK 17 et SDK Android (plateforme 35). Créer `local.properties` avec `sdk.dir=/chemin/vers/Android/Sdk`.
+Pour travailler aussi sur la bibliothèque, la cloner à côté : `../myown-android-core` est alors
+utilisée à la place du sous-module.
+
+Pré-requis : JDK 17 et SDK Android (plateforme 36). Créer `local.properties` avec `sdk.dir=/chemin/vers/Android/Sdk`.
 
 ```bash
 ./gradlew :app:testDebugUnitTest      # tests
@@ -39,6 +40,16 @@ L'APK de release est pour l'instant signé avec la clé de débogage : il s'inst
 ## Connexion
 
 Au premier lancement : adresse du Nextcloud, puis connexion dans le navigateur (SSO compris). Nextcloud crée un mot de passe d'appli propre à l'appli, révocable dans Paramètres → Sécurité. À défaut, on peut saisir un mot de passe d'appli créé à la main.
+
+## Versions et installation
+
+- Notes de version : [CHANGELOG.md](CHANGELOG.md). APK signés dans les
+  [Releases](https://github.com/Pavliin/myown-notes/releases).
+- Préparer une version : `scripts/release.sh X.Y.Z`, puis `git push origin master vX.Y.Z`.
+- Cloner avec la bibliothèque commune : `git clone --recurse-submodules` (sous-module `core/`, figé
+  sur un commit). Un clone voisin `../myown-android-core`, s'il existe, est utilisé à sa place.
+- [Politique de confidentialité](https://github.com/Pavliin/myown-android-core/blob/master/CONFIDENTIALITE.md) :
+  aucune donnée collectée.
 
 ## Licence
 
