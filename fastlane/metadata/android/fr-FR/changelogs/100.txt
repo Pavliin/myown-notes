@@ -1,0 +1,6 @@
+Première version publique.
+
+- Notes Markdown de l'appli Notes de Nextcloud, aperçu avec cases à cocher cliquables.
+- Étiquettes en onglets, recherche, favoris.
+- Partage en lecture ou en modification, suivi des notes partagées (listes de courses).
+- Fonctionne hors ligne, fusion ligne à ligne des modifications concurrentes.
