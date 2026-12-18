@@ -1,0 +1,2 @@
+- English interface: shown in English when the phone is not set to French.
+- The "lines changed since your last visit" banner is highlighted again.
