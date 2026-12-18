@@ -1,5 +1,7 @@
 package app.myown.notes.ui
 
+import app.myown.core.android.util.tr
+import app.myown.notes.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -156,7 +158,7 @@ fun MarkdownView(text: String, highlight: Set<Int>, onToggle: ((Int) -> Unit)?, 
                     fontWeight = FontWeight.SemiBold, modifier = rowMod.padding(top = if (b.level <= 2) 12.dp else 8.dp, bottom = 4.dp))
                 is MdBlock.Task -> Row(rowMod.padding(start = (b.indent * 20).dp).then(if (onToggle != null) Modifier.clickable { onToggle(b.line) } else Modifier).padding(vertical = 3.dp),
                     verticalAlignment = Alignment.Top) {
-                    Icon(if (b.checked) Icons.Filled.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, if (b.checked) "Cochée" else "À cocher",
+                    Icon(if (b.checked) Icons.Filled.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, if (b.checked) tr(R.string.checked) else tr(R.string.unchecked),
                         tint = if (b.checked) cs.primary else cs.onSurfaceVariant, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(Md.inline(b.text, cs.primary, cs.surfaceVariant), style = ty.bodyLarge,

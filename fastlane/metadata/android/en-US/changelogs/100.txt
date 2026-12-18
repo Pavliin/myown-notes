@@ -1,0 +1,6 @@
+First public release.
+
+- Markdown notes from Nextcloud's Notes app, preview with tappable checkboxes.
+- Tags as tabs, search, favourites.
+- Read-only or editable sharing, following shared notes (shopping lists).
+- Works offline, line-by-line merging of concurrent changes.

@@ -1,5 +1,7 @@
 package app.myown.notes.ui
 
+import app.myown.core.android.util.tr
+import app.myown.notes.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.myown.core.text.FrontMatter
@@ -18,10 +20,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Onglet de la liste : toutes, une étiquette, ou les notes partagées avec moi. */
-sealed class Tab(val label: String) {
-    data object All : Tab("Toutes")
-    data class Tag(val tag: String) : Tab(tag)
-    data object Shared : Tab("Partagées")
+sealed class Tab {
+    abstract val label: String
+    data object All : Tab() { override val label get() = tr(R.string.all) }
+    data class Tag(val tag: String) : Tab() { override val label get() = tag }
+    data object Shared : Tab() { override val label get() = tr(R.string.shared) }
 }
 
 data class ListState(

@@ -1,5 +1,7 @@
 package app.myown.notes.ui
 
+import app.myown.core.android.util.tr
+import app.myown.notes.R
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -94,7 +96,7 @@ fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings
     LaunchedEffect(Unit) {
         vm.messages.collect { m ->
             when (m) {
-                is UiMessage.Deleted -> if (snackbar.showSnackbar("« ${m.note.title} » supprimée", "Annuler", withDismissAction = true) == SnackbarResult.ActionPerformed) vm.restore(m.note)
+                is UiMessage.Deleted -> if (snackbar.showSnackbar(tr(R.string.x_deleted, m.note.title), tr(R.string.cancel), withDismissAction = true) == SnackbarResult.ActionPerformed) vm.restore(m.note)
                 is UiMessage.Error -> snackbar.showSnackbar(m.text)
             }
         }
@@ -106,24 +108,24 @@ fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings
             Column {
                 if (searching) {
                     TopAppBar(
-                        navigationIcon = { IconButton(onClick = { searching = false; vm.query.value = "" }) { Icon(Icons.Outlined.ArrowBack, "Fermer la recherche") } },
+                        navigationIcon = { IconButton(onClick = { searching = false; vm.query.value = "" }) { Icon(Icons.Outlined.ArrowBack, tr(R.string.close_search)) } },
                         title = {
-                            TextField(query, { vm.query.value = it }, placeholder = { Text("Rechercher dans les notes") }, singleLine = true,
+                            TextField(query, { vm.query.value = it }, placeholder = { Text(tr(R.string.search_notes)) }, singleLine = true,
                                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                                 colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
                         },
-                        actions = { if (query.isNotEmpty()) IconButton(onClick = { vm.query.value = "" }) { Icon(Icons.Outlined.Close, "Effacer") } },
+                        actions = { if (query.isNotEmpty()) IconButton(onClick = { vm.query.value = "" }) { Icon(Icons.Outlined.Close, tr(R.string.clear)) } },
                     )
                     LaunchedEffect(Unit) { focus.requestFocus() }
                 } else {
                     TopAppBar(
-                        title = { Text("Notes") },
+                        title = { Text(tr(R.string.notes)) },
                         actions = {
-                            if (sync is NotesRepository.SyncState.Failed) Icon(Icons.Outlined.CloudOff, "Hors ligne", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, "Rechercher") }
-                            IconButton(onClick = { vm.app.prefs.setGrid(!grid) }) { Icon(if (grid) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView, if (grid) "Affichage en liste" else "Affichage en grille") }
-                            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Réglages") }
+                            if (sync is NotesRepository.SyncState.Failed) Icon(Icons.Outlined.CloudOff, tr(R.string.offline), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, tr(R.string.search)) }
+                            IconButton(onClick = { vm.app.prefs.setGrid(!grid) }) { Icon(if (grid) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView, if (grid) tr(R.string.list_view) else tr(R.string.grid_view)) }
+                            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, tr(R.string.settings)) }
                         },
                     )
                 }
@@ -142,15 +144,15 @@ fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { scope.launch { onOpen(vm.newNote(), true) } }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Note") })
+            ExtendedFloatingActionButton(onClick = { scope.launch { onOpen(vm.newNote(), true) } }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(tr(R.string.note)) })
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { pad ->
         PullToRefreshBox(isRefreshing = sync is NotesRepository.SyncState.Running, onRefresh = { vm.refresh() }, modifier = Modifier.padding(pad).fillMaxSize()) {
             if (state.loaded && state.notes.isEmpty()) {
                 EmptyState(Icons.AutoMirrored.Outlined.StickyNote2,
-                    if (query.isNotBlank()) "Aucun résultat" else if (tab == Tab.Shared) "Aucune note partagée" else "Aucune note",
-                    if (query.isBlank() && tab == Tab.All) "Touchez « Note » pour commencer." else null)
+                    if (query.isNotBlank()) tr(R.string.no_results) else if (tab == Tab.Shared) tr(R.string.no_shared_notes) else tr(R.string.no_notes),
+                    if (query.isBlank() && tab == Tab.All) tr(R.string.tap_note_to_start) else null)
             } else {
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(if (grid) 2 else 1),
@@ -185,7 +187,7 @@ private fun NoteCard(n: Note, grid: Boolean, onClick: () -> Unit, onDelete: () -
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (n.showUnseen()) { Surface(shape = CircleShape, color = cs.tertiary, modifier = Modifier.size(8.dp)) {}; Spacer(Modifier.width(6.dp)) }
                     Text(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (n.favorite) Icon(Icons.Filled.Star, "Favori", Modifier.size(16.dp), tint = cs.primary)
+                    if (n.favorite) Icon(Icons.Filled.Star, tr(R.string.favourite), Modifier.size(16.dp), tint = cs.primary)
                 }
                 preview.forEach { l ->
                     Text(l, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = if (grid) 2 else 1, overflow = TextOverflow.Ellipsis)
@@ -194,8 +196,8 @@ private fun NoteCard(n: Note, grid: Boolean, onClick: () -> Unit, onDelete: () -
                 if (tags.isNotEmpty() || n.sharedWithMe || n.sharedOut || n.followed) {
                     Spacer(Modifier.size(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (n.sharedWithMe || n.sharedOut) Icon(Icons.Outlined.People, if (n.sharedWithMe) "Partagée avec moi" else "Partagée", Modifier.size(15.dp), tint = cs.onSurfaceVariant)
-                        if (n.followed) Icon(Icons.Outlined.Visibility, "Suivie", Modifier.size(15.dp), tint = cs.onSurfaceVariant)
+                        if (n.sharedWithMe || n.sharedOut) Icon(Icons.Outlined.People, if (n.sharedWithMe) tr(R.string.shared_with_me) else tr(R.string.shared_2), Modifier.size(15.dp), tint = cs.onSurfaceVariant)
+                        if (n.followed) Icon(Icons.Outlined.Visibility, tr(R.string.followed), Modifier.size(15.dp), tint = cs.onSurfaceVariant)
                         tags.take(4).forEach { t ->
                             Surface(shape = RoundedCornerShape(6.dp), color = cs.secondaryContainer) {
                                 Text("#$t", style = MaterialTheme.typography.labelSmall, color = cs.onSecondaryContainer, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
@@ -208,8 +210,8 @@ private fun NoteCard(n: Note, grid: Boolean, onClick: () -> Unit, onDelete: () -
             }
         }
         DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem(text = { Text(if (n.favorite) "Retirer des favoris" else "Ajouter aux favoris") }, onClick = { menu = false; onFavorite() })
-            if (!n.sharedWithMe) DropdownMenuItem(text = { Text("Supprimer") }, onClick = { menu = false; onDelete() })
+            DropdownMenuItem(text = { Text(if (n.favorite) tr(R.string.remove_from_favourites) else tr(R.string.add_to_favourites)) }, onClick = { menu = false; onFavorite() })
+            if (!n.sharedWithMe) DropdownMenuItem(text = { Text(tr(R.string.delete)) }, onClick = { menu = false; onDelete() })
         }
     }
 }

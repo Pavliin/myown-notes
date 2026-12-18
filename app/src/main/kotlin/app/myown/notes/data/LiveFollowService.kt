@@ -1,5 +1,6 @@
 package app.myown.notes.data
 
+import app.myown.core.android.util.tr
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -41,11 +42,11 @@ class LiveFollowService : Service() {
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 2, it, PendingIntent.FLAG_IMMUTABLE) }
         val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Suivi en direct des notes")
-            .setContentText("Vérification toutes les 20 secondes")
+            .setContentTitle(tr(R.string.live_follow_of_notes))
+            .setContentText(tr(R.string.checking_every_20_seconds))
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(0, "Arrêter", stop)
+            .addAction(0, tr(R.string.stop), stop)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
         ServiceCompat.startForeground(this, 42, n, if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
@@ -82,7 +83,7 @@ class LiveFollowService : Service() {
         private fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.getSystemService(NotificationManager::class.java)
-                    .createNotificationChannel(NotificationChannel(CHANNEL, "Suivi en direct", NotificationManager.IMPORTANCE_LOW))
+                    .createNotificationChannel(NotificationChannel(CHANNEL, tr(R.string.live_follow), NotificationManager.IMPORTANCE_LOW))
             }
         }
     }

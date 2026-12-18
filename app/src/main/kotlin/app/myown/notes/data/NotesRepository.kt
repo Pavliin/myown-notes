@@ -1,5 +1,7 @@
 package app.myown.notes.data
 
+import app.myown.core.android.util.tr
+import app.myown.notes.R
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -57,7 +59,7 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
     // ------------------------------------------------------------ Modifications locales
 
     suspend fun create(title: String, content: String): Note {
-        val base = sanitize(title.ifBlank { firstLine(content).ifBlank { "Nouvelle note" } })
+        val base = sanitize(title.ifBlank { firstLine(content).ifBlank { tr(R.string.new_note) } })
         var path = "$notesRoot/$base.md"
         var i = 2
         while (dao.get(path) != null) { path = "$notesRoot/$base ($i).md"; i++ }
@@ -143,7 +145,7 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
     private suspend fun flushOne(path: String) {
         if (dao.get(path)?.pending == Pending.NONE) return
         sync()
-        if (dao.get(path)?.pending != Pending.NONE) throw IllegalStateException("La note n'est pas encore enregistrée sur le serveur.")
+        if (dao.get(path)?.pending != Pending.NONE) throw IllegalStateException(tr(R.string.the_note_is_not_saved_on_the_server_yet))
     }
 
     // ------------------------------------------------------------ Synchronisation
@@ -305,18 +307,18 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
         // Une ligne modifiée (case cochée…) apparaît comme retirée puis ajoutée : on ne compte que les vrais retraits.
         val removed = (LineMerge.removedCount(before, n.content) - added).coerceAtLeast(0)
         val parts = buildList {
-            if (added > 0) add(if (added == 1) "1 ligne ajoutée ou modifiée" else "$added lignes ajoutées ou modifiées")
-            if (removed > 0) add(if (removed == 1) "1 retirée" else "$removed retirées")
+            if (added > 0) add(if (added == 1) tr(R.string.n1_line_added_or_changed) else tr(R.string.x_lines_added_or_changed, added))
+            if (removed > 0) add(if (removed == 1) tr(R.string.n1_removed) else tr(R.string.x_removed, removed))
         }
-        Reminders.show(context, "note:" + n.path, "« ${n.title} » a changé", parts.joinToString(", ").ifEmpty { "Nouvelle version" } + (n.owner?.let { " · note de $it" } ?: ""),
+        Reminders.show(context, "note:" + n.path, tr(R.string.x_changed, n.title), parts.joinToString(", ").ifEmpty { tr(R.string.new_version) } + (n.owner?.let { tr(R.string.note_by_x, it) } ?: ""),
             n.path, FOLLOW_CHANNEL)
     }
 
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(FOLLOW_CHANNEL, "Notes suivies", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Une note suivie a été modifiée par quelqu'un d'autre"
+            nm.createNotificationChannel(NotificationChannel(FOLLOW_CHANNEL, tr(R.string.followed_notes), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr(R.string.a_followed_note_was_changed_by_someone_e)
             })
         }
     }

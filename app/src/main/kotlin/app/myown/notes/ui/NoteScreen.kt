@@ -1,5 +1,7 @@
 package app.myown.notes.ui
 
+import app.myown.core.android.util.tr
+import app.myown.notes.R
 import androidx.lifecycle.repeatOnLifecycle
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -193,7 +195,7 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
                     val full = fullContent(n, body.text)
                     if (full != n.content) repo.saveContent(path, full)
                     // Titre laissé par défaut : on prend la première ligne du texte, comme Notes sur le web.
-                    val wanted = if (title.trim() == n.title && n.title.startsWith("Nouvelle note")) NotesRepository.firstLine(body.text).ifBlank { title } else title
+                    val wanted = if (title.trim() == n.title && n.title.startsWith(tr(R.string.new_note))) NotesRepository.firstLine(body.text).ifBlank { title } else title
                     if (wanted.isNotBlank() && wanted.trim() != n.title) path = repo.rename(path, wanted)
                     if (n.body.isBlank() && body.text.isBlank() && FrontMatter.tags(n.content).isEmpty() && n.etag == null) repo.delete(path)
                     else repo.markSeen(path)
@@ -216,35 +218,35 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = { finish() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                navigationIcon = { IconButton(onClick = { finish() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.back)) } },
                 title = {},
                 actions = {
                     if (!readOnly) IconButton(onClick = { editing = !editing; if (editing) scope.launch { delay(100); runCatching { focus.requestFocus() } } }) {
-                        Icon(if (editing) Icons.Filled.Check else Icons.Outlined.Edit, if (editing) "Terminer l'édition" else "Modifier")
+                        Icon(if (editing) Icons.Filled.Check else Icons.Outlined.Edit, if (editing) tr(R.string.finish_editing) else tr(R.string.edit))
                     }
-                    if (n != null && !n.sharedWithMe) IconButton(onClick = { sharing = true }) { Icon(Icons.Outlined.PersonAdd, "Partager") }
+                    if (n != null && !n.sharedWithMe) IconButton(onClick = { sharing = true }) { Icon(Icons.Outlined.PersonAdd, tr(R.string.share)) }
                     if (n != null) IconButton(onClick = { vm.setFavorite(path, !n.favorite) }) {
-                        Icon(if (n.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder, if (n.favorite) "Retirer des favoris" else "Ajouter aux favoris")
+                        Icon(if (n.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder, if (n.favorite) tr(R.string.remove_from_favourites) else tr(R.string.add_to_favourites))
                     }
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Plus") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr(R.string.more)) }
                     DropdownMenu(menu, { menu = false }) {
                         n?.let { nn ->
-                            DropdownMenuItem(text = { Text(if (nn.followed) "Ne plus suivre" else "Suivre cette note") }, onClick = {
+                            DropdownMenuItem(text = { Text(if (nn.followed) tr(R.string.unfollow) else tr(R.string.follow_this_note)) }, onClick = {
                                 menu = false; scope.launch { repo.setFollowed(path, !nn.followed) }
                             })
                             if (nn.followed || live) DropdownMenuItem(
-                                text = { Text(if (live) "Arrêter le suivi en direct" else "Suivi en direct (courses)") },
+                                text = { Text(if (live) tr(R.string.stop_live_follow) else tr(R.string.live_follow_shopping)) },
                                 onClick = {
                                     menu = false
                                     if (live) LiveFollowService.stop(context) else scope.launch { if (!nn.followed) repo.setFollowed(path, true); LiveFollowService.start(context) }
                                 },
                             )
-                            DropdownMenuItem(text = { Text("Envoyer le texte") }, onClick = {
+                            DropdownMenuItem(text = { Text(tr(R.string.send_the_text)) }, onClick = {
                                 menu = false
                                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                                     .putExtra(Intent.EXTRA_SUBJECT, nn.title).putExtra(Intent.EXTRA_TEXT, body.text), null))
                             })
-                            if (!nn.sharedWithMe) DropdownMenuItem(text = { Text("Supprimer") }, onClick = { menu = false; confirmDelete = true })
+                            if (!nn.sharedWithMe) DropdownMenuItem(text = { Text(tr(R.string.delete)) }, onClick = { menu = false; confirmDelete = true })
                         }
                     }
                 },
@@ -253,18 +255,18 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
         bottomBar = {
             if (editing && !readOnly) Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
-                    Tool(Icons.Filled.CheckBox, "Case à cocher") { body = EditorTools.linePrefix(body, "- [ ] ") }
-                    Tool(Icons.AutoMirrored.Filled.FormatListBulleted, "Liste") { body = EditorTools.linePrefix(body, "- ") }
-                    Tool(Icons.Filled.FormatListNumbered, "Liste numérotée") { body = EditorTools.linePrefix(body, "1. ") }
-                    Tool(Icons.Filled.Title, "Titre") { body = EditorTools.linePrefix(body, "## ") }
-                    Tool(Icons.Filled.FormatBold, "Gras") { body = EditorTools.wrap(body, "**") }
-                    Tool(Icons.Filled.FormatItalic, "Italique") { body = EditorTools.wrap(body, "*") }
-                    Tool(Icons.Filled.FormatStrikethrough, "Barré") { body = EditorTools.wrap(body, "~~") }
-                    Tool(Icons.Filled.FormatQuote, "Citation") { body = EditorTools.linePrefix(body, "> ") }
-                    Tool(Icons.Filled.Code, "Code") { body = EditorTools.wrap(body, "`") }
-                    Tool(Icons.Filled.Link, "Lien") { body = EditorTools.link(body) }
-                    Tool(Icons.AutoMirrored.Filled.FormatIndentIncrease, "Indenter") { body = EditorTools.indent(body, false) }
-                    Tool(Icons.AutoMirrored.Filled.FormatIndentDecrease, "Désindenter") { body = EditorTools.indent(body, true) }
+                    Tool(Icons.Filled.CheckBox, tr(R.string.checkbox)) { body = EditorTools.linePrefix(body, "- [ ] ") }
+                    Tool(Icons.AutoMirrored.Filled.FormatListBulleted, tr(R.string.list)) { body = EditorTools.linePrefix(body, "- ") }
+                    Tool(Icons.Filled.FormatListNumbered, tr(R.string.numbered_list)) { body = EditorTools.linePrefix(body, "1. ") }
+                    Tool(Icons.Filled.Title, tr(R.string.title)) { body = EditorTools.linePrefix(body, "## ") }
+                    Tool(Icons.Filled.FormatBold, tr(R.string.bold)) { body = EditorTools.wrap(body, "**") }
+                    Tool(Icons.Filled.FormatItalic, tr(R.string.italic)) { body = EditorTools.wrap(body, "*") }
+                    Tool(Icons.Filled.FormatStrikethrough, tr(R.string.strikethrough)) { body = EditorTools.wrap(body, "~~") }
+                    Tool(Icons.Filled.FormatQuote, tr(R.string.quote)) { body = EditorTools.linePrefix(body, "> ") }
+                    Tool(Icons.Filled.Code, tr(R.string.code)) { body = EditorTools.wrap(body, "`") }
+                    Tool(Icons.Filled.Link, tr(R.string.link)) { body = EditorTools.link(body) }
+                    Tool(Icons.AutoMirrored.Filled.FormatIndentIncrease, tr(R.string.indent)) { body = EditorTools.indent(body, false) }
+                    Tool(Icons.AutoMirrored.Filled.FormatIndentDecrease, tr(R.string.outdent)) { body = EditorTools.indent(body, true) }
                 }
             }
         },
@@ -272,7 +274,7 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
         if (!loaded || n == null) return@Scaffold
         Column(Modifier.padding(pad).fillMaxSize().then(if (editing) Modifier else Modifier.verticalScroll(rememberScrollState()))) {
             if (editing && !n.sharedWithMe) {
-                TextField(title, { title = it }, placeholder = { Text("Titre") }, singleLine = true, textStyle = MaterialTheme.typography.headlineSmall,
+                TextField(title, { title = it }, placeholder = { Text(tr(R.string.title)) }, singleLine = true, textStyle = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.fillMaxWidth(),
                     colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
@@ -283,12 +285,12 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
             }
             // Bandeau : partage, lecture seule, changements depuis la dernière visite.
             val infos = buildList {
-                if (n.sharedWithMe) add((if (readOnly) "Lecture seule · " else "") + "Partagée par ${n.owner ?: "un autre compte"}")
-                if (highlight.isNotEmpty() && !editing) add((if (highlight.size == 1) "1 ligne modifiée" else "${highlight.size} lignes modifiées") + if (seenAtOpen != null) " depuis votre dernière visite" else " à l'instant par un autre appareil")
+                if (n.sharedWithMe) add(false to (if (readOnly) tr(R.string.read_only_2) else "") + tr(R.string.shared_by_x, n.owner ?: tr(R.string.another_account)))
+                if (highlight.isNotEmpty() && !editing) add(true to (if (highlight.size == 1) tr(R.string.n1_line_changed) else tr(R.string.x_lines_changed, highlight.size)) + if (seenAtOpen != null) tr(R.string.since_your_last_visit) else tr(R.string.just_now_by_another_device))
             }
-            infos.forEach { Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (readOnly && it.startsWith("Lecture")) { Icon(Icons.Outlined.Lock, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.width(4.dp)) }
-                Text(it, style = MaterialTheme.typography.labelMedium, color = if (it.contains("changé")) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
+            infos.forEach { (isChange, it) -> Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (readOnly && !isChange) { Icon(Icons.Outlined.Lock, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.width(4.dp)) }
+                Text(it, style = MaterialTheme.typography.labelMedium, color = if (isChange) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
             } }
             // Étiquettes (en-tête YAML `tags:`).
             val tags = n.tags
@@ -299,15 +301,15 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
                             val content = FrontMatter.withTags(fullContent(n, body.text), tags - t)
                             repo.saveContent(path, content); synced = content
                         }
-                    }, label = { Text("#$t") }, trailingIcon = if (!readOnly && editing) ({ Icon(Icons.Outlined.Close, "Retirer", Modifier.size(16.dp)) }) else null)
+                    }, label = { Text("#$t") }, trailingIcon = if (!readOnly && editing) ({ Icon(Icons.Outlined.Close, tr(R.string.remove), Modifier.size(16.dp)) }) else null)
                 }
-                if (!readOnly) AssistChip(onClick = { addTag = true }, label = { Text("Étiquette") }, leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)) })
+                if (!readOnly) AssistChip(onClick = { addTag = true }, label = { Text(tr(R.string.tag)) }, leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)) })
             }
             HorizontalDivider(Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
             if (editing) {
                 TextField(
                     body, { new -> body = EditorTools.onChange(body, new) },
-                    placeholder = { Text("Écrivez… (Markdown : - [ ] pour une case à cocher)") },
+                    placeholder = { Text(tr(R.string.write_markdown_for_a_checkbox)) },
                     modifier = Modifier.fillMaxSize().focusRequester(focus),
                     textStyle = MaterialTheme.typography.bodyLarge,
                     colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
@@ -315,7 +317,7 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
             } else {
-                if (body.text.isBlank()) Text("Note vide. Touchez le crayon pour écrire.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                if (body.text.isBlank()) Text(tr(R.string.empty_note_tap_the_pencil_to_write), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                 MarkdownView(body.text, highlight, onToggle = if (readOnly) null else { line -> body = body.copy(text = Md.toggleTask(body.text, line)) },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 64.dp), title = title)
             }
@@ -335,10 +337,10 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
     }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Supprimer cette note ?") },
-        text = { Text(if (n?.sharedOut == true) "Elle est partagée : les autres comptes n'y auront plus accès. Elle reste récupérable dans la corbeille Nextcloud." else "Elle reste récupérable dans la corbeille Nextcloud.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete(path); onClose() }) { Text("Supprimer") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
+        title = { Text(tr(R.string.delete_this_note)) },
+        text = { Text(if (n?.sharedOut == true) tr(R.string.it_is_shared_other_accounts_will_lose_ac) else tr(R.string.it_can_still_be_recovered_from_the_nextc)) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete(path); onClose() }) { Text(tr(R.string.delete)) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr(R.string.cancel)) } },
     )
 }
 
@@ -354,12 +356,12 @@ private fun TagDialog(suggestions: List<String>, onDismiss: () -> Unit, onPick: 
     val focus = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Ajouter une étiquette") },
-        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onPick(text) }) { Text("Ajouter") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+        title = { Text(tr(R.string.add_a_tag)) },
+        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onPick(text) }) { Text(tr(R.string.add)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
         text = {
             Column {
-                OutlinedTextField(text, { text = it.replace(",", "") }, singleLine = true, placeholder = { Text("courses, maison…") },
+                OutlinedTextField(text, { text = it.replace(",", "") }, singleLine = true, placeholder = { Text(tr(R.string.shopping_home)) },
                     modifier = Modifier.focusRequester(focus), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) onPick(text) }))
                 val filtered = suggestions.filter { text.isBlank() || it.contains(text.trim(), true) }.take(12)

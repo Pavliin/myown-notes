@@ -1,5 +1,7 @@
 package app.myown.notes.ui
 
+import app.myown.core.android.util.tr
+import app.myown.notes.R
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -59,7 +61,7 @@ class MainActivity : ComponentActivity() {
             MyOwnTheme(app.uiPrefs) {
                 val account by app.store.current.collectAsState()
                 if (account == null) {
-                    LoginScreen("Notes", Icons.AutoMirrored.Outlined.StickyNote2, app.store, app.userAgent)
+                    LoginScreen(tr(R.string.notes), Icons.AutoMirrored.Outlined.StickyNote2, app.store, app.userAgent)
                 } else {
                     LaunchedEffect(account) { if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS); app.repository.requestSync(); app.repository.schedulePeriodic() }
                     AppNav(app, pendingNote)
@@ -120,25 +122,25 @@ private fun NotesSettings(app: NotesApp, vm: NotesViewModel) {
     val pinned by app.prefs.pinnedTags.collectAsState()
     val sort by app.prefs.sort.collectAsState()
     var sortMenu by remember { mutableStateOf(false) }
-    SectionHeader("Notes")
-    ListItem(headlineContent = { Text("Dossier des notes") }, supportingContent = { Text(app.repository.notesRoot + " (réglé dans Notes sur le web)") })
+    SectionHeader(tr(R.string.notes))
+    ListItem(headlineContent = { Text(tr(R.string.notes_folder)) }, supportingContent = { Text(app.repository.notesRoot + tr(R.string.set_in_notes_on_the_web)) })
     Box {
-        ListItem(headlineContent = { Text("Tri") }, supportingContent = { Text(sort.label) }, modifier = Modifier.clickable { sortMenu = true })
+        ListItem(headlineContent = { Text(tr(R.string.sort)) }, supportingContent = { Text(sort.label) }, modifier = Modifier.clickable { sortMenu = true })
         DropdownMenu(sortMenu, { sortMenu = false }) {
             SortOrder.entries.forEach { s -> DropdownMenuItem(text = { Text(s.label) }, onClick = { app.prefs.setSort(s); sortMenu = false }) }
         }
     }
-    SectionHeader("Onglets")
+    SectionHeader(tr(R.string.tabs))
     ListItem(
-        headlineContent = { Text("Automatique") },
-        supportingContent = { Text("Les 8 étiquettes les plus utilisées") },
+        headlineContent = { Text(tr(R.string.automatic)) },
+        supportingContent = { Text(tr(R.string.the_8_most_used_tags)) },
         trailingContent = { Switch(pinned == null, { auto -> app.prefs.setPinned(if (auto) null else state.allTags.take(8).map { it.first }) }) },
     )
     if (pinned != null) state.allTags.forEach { (tag, count) ->
         val on = tag in pinned!!
         ListItem(
             headlineContent = { Text("#$tag") },
-            supportingContent = { Text(if (count == 1) "1 note" else "$count notes") },
+            supportingContent = { Text(if (count == 1) tr(R.string.n1_note) else "$count notes") },
             trailingContent = { Switch(on, { v -> app.prefs.setPinned(if (v) pinned!! + tag else pinned!! - tag) }) },
             modifier = Modifier.clickable { app.prefs.setPinned(if (on) pinned!! - tag else pinned!! + tag) },
         )

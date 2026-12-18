@@ -1,5 +1,7 @@
 package app.myown.notes.ui
 
+import app.myown.core.android.util.tr
+import app.myown.notes.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,15 +75,15 @@ fun ShareSheet(vm: NotesViewModel, path: String, onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp).navigationBarsPadding().imePadding()) {
-            Text("Partager", style = MaterialTheme.typography.titleLarge)
+            Text(tr(R.string.share), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(12.dp))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(editMode, { editMode = true }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Peut modifier") }
-                SegmentedButton(!editMode, { editMode = false }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Lecture seule") }
+                SegmentedButton(editMode, { editMode = true }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(tr(R.string.can_edit)) }
+                SegmentedButton(!editMode, { editMode = false }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(tr(R.string.read_only)) }
             }
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text("Nom d'un compte ou d'un groupe") })
+                leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(tr(R.string.account_or_group_name)) })
             val already = shares.orEmpty().map { it.shareType to it.shareWith }.toSet()
             results.filter { (it.shareType to it.shareWith) !in already }.take(6).forEach { s ->
                 Row(Modifier.fillMaxWidth().clickable {
@@ -94,22 +96,22 @@ fun ShareSheet(vm: NotesViewModel, path: String, onDismiss: () -> Unit) {
                     Avatar(s.isGroup)
                     Spacer(Modifier.width(12.dp))
                     Text(s.label, Modifier.weight(1f))
-                    Text(if (editMode) "Ajouter (modification)" else "Ajouter (lecture)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(if (editMode) tr(R.string.add_edit) else tr(R.string.add_read), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
-            Text("Accès actuels", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(R.string.current_access), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 shares == null -> CircularProgressIndicator(Modifier.padding(16.dp).size(24.dp))
-                shares!!.isEmpty() -> Text("Vous seul pour l'instant.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
+                shares!!.isEmpty() -> Text(tr(R.string.only_you_for_now), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
                 else -> shares!!.filter { it.shareType == ShareType.USER || it.shareType == ShareType.GROUP }.forEach { s ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Avatar(s.shareType == ShareType.GROUP)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.shareWithDisplayName ?: s.shareWith ?: "?")
-                            Text(if (s.canEdit) "Peut modifier" else "Lecture seule", style = MaterialTheme.typography.bodySmall,
+                            Text(if (s.canEdit) tr(R.string.can_edit) else tr(R.string.read_only), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.clickable {
                                     scope.launch {
@@ -119,12 +121,12 @@ fun ShareSheet(vm: NotesViewModel, path: String, onDismiss: () -> Unit) {
                                 })
                         }
                         IconButton(onClick = { scope.launch { runCatching { repo.unshare(path, s.id) }.onFailure { error = describe(it) }; reload() } }) {
-                            Icon(Icons.Outlined.Close, "Retirer l'accès")
+                            Icon(Icons.Outlined.Close, tr(R.string.remove_access))
                         }
                     }
                 }
             }
-            Text("Touchez « Peut modifier » ou « Lecture seule » pour changer un accès. Les étiquettes de la note sont visibles par toutes les personnes qui y ont accès.",
+            Text(tr(R.string.tap_can_edit_or_read_only_to_change_acce),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
     }

@@ -1,0 +1,25 @@
+An Android notes app for Nextcloud. Your notes stay plain Markdown files in the Notes app's folder: readable and editable in Notes and Files on the web too. No account with us, no middleman server, no ads, no tracking.
+
+<b>Write and read</b>
+• Markdown preview with tappable checkboxes.
+• Editing toolbar: checkbox, list, heading, bold, italic, strikethrough, quote, code, link, indent.
+• Enter continues a list; Enter on an empty item ends it.
+
+<b>Organise</b>
+• Tags shown as tabs, automatic or chosen.
+• Search, favourites, grid or list, sorting.
+
+<b>Share</b>
+• Share with an account or a group, read-only or with editing.
+• Notes shared with you get their own tab.
+• Follow a note (a shopping list, for example): get notified when someone changes it, with changed lines highlighted when you open it. Live follow is available while shopping.
+
+<b>Reliable</b>
+• Works offline: everything is saved on the phone, then synced.
+• Two people editing the same note both keep their additions: merging is done line by line.
+
+<b>Requires Nextcloud</b> with the Notes app. You sign in through the browser (SSO included): the app never sees your password.
+
+The interface is in English, or in French when the phone is set to French.
+
+Free software (AGPL-3.0), built as part of MyOwn, a self-hosted personal cloud for family and friends. Source code: https://github.com/Pavliin/myown-notes

@@ -1,5 +1,7 @@
 package app.myown.notes
 
+import app.myown.core.android.util.Tr
+import app.myown.core.android.util.tr
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -33,6 +35,7 @@ class NotesApp : Application(), ReminderHost {
 
     override fun onCreate() {
         super.onCreate()
+        Tr.init(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 if (store.current.value == null) return
@@ -51,7 +54,10 @@ class NotesApp : Application(), ReminderHost {
         Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NOTE, deepLink)
 }
 
-enum class SortOrder(val label: String) { MODIFIED("Date de modification"), TITLE("Titre") }
+enum class SortOrder(private val labelRes: Int) {
+    MODIFIED(R.string.date_modified), TITLE(R.string.title);
+    val label: String get() = tr(labelRes)
+}
 
 class NotesPrefs(context: Context) {
     private val p = context.getSharedPreferences("notes", Context.MODE_PRIVATE)
