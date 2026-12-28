@@ -99,4 +99,6 @@
     <string name="stop">Arrêter</string>
     <string name="live_follow">Suivi en direct</string>
     <string name="another_account">un autre compte</string>
+    <string name="uncheck_all">Tout décocher</string>
+    <string name="remove_checked">Retirer les cases cochées</string>
 </resources>

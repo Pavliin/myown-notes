@@ -99,4 +99,6 @@
     <string name="stop">Stop</string>
     <string name="live_follow">Live follow</string>
     <string name="another_account">another account</string>
+    <string name="uncheck_all">Uncheck all</string>
+    <string name="remove_checked">Remove checked</string>
 </resources>
