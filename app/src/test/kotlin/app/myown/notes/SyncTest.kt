@@ -291,4 +291,42 @@ class SyncTest {
         repo.delete(repo.rename(p, "Marché")); sync()
         assertTrue(nc.files.isEmpty()); assertTrue(repo.dao.all().isEmpty())
     }
+
+    // ------------------------------------------------------------ Cases du widget (NOT-09, NOT-10)
+
+    @Test fun boxTickedInTheWidgetIsSent() = runBlocking {
+        val p = synced("---\ntags: [courses]\n---\n# Courses\n- [ ] lait\n- [ ] pain")
+        // Les numéros de ligne du widget ignorent l'en-tête des étiquettes.
+        assertTrue(repo.toggleTask(p, 1, "- [ ] lait"))
+        sync()
+        assertEquals("---\ntags: [courses]\n---\n# Courses\n- [x] lait\n- [ ] pain", nc.text(p))
+        assertTrue(repo.toggleTask(p, 1, "- [x] lait"))
+        assertTrue("- [ ] lait" in note(p)!!.content)
+    }
+
+    @Test fun onlyTheLineShownIsTicked() = runBlocking {
+        val p = synced("- [ ] beurre\n- [ ] lait\n- [ ] sel\n- [ ] sel")
+        // La note a changé depuis l'affichage : la ligne est retrouvée là où elle est.
+        assertTrue(repo.toggleTask(p, 0, "- [ ] lait"))
+        assertEquals("- [ ] beurre\n- [x] lait\n- [ ] sel\n- [ ] sel", note(p)!!.content)
+        // Double appui, ligne disparue, ligne en double ailleurs : rien.
+        assertFalse(repo.toggleTask(p, 1, "- [ ] lait"))
+        assertFalse(repo.toggleTask(p, 0, "- [ ] farine"))
+        assertFalse(repo.toggleTask(p, 0, "- [ ] sel"))
+    }
+
+    @Test fun readOnlyNoteCannotBeTicked() = runBlocking {
+        val p = synced("- [ ] lait")
+        repo.dao.upsert(note(p)!!.copy(canWrite = false))
+        assertFalse(repo.toggleTask(p, 0, "- [ ] lait"))
+    }
+
+    @Test fun twoItemsTickedOnTwoPhonesStayTicked() = runBlocking {
+        val p = synced("- [ ] lait\n- [ ] pain\n- [ ] sel")
+        repo.toggleTask(p, 0, "- [ ] lait")
+        nc.put(p, "- [ ] lait\n- [x] pain\n- [ ] sel")
+        assertTrue(sync())
+        assertEquals("- [x] lait\n- [x] pain\n- [ ] sel", nc.text(p))
+        assertEquals(nc.text(p), note(p)!!.content)
+    }
 }

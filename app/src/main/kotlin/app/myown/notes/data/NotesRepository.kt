@@ -29,6 +29,8 @@ import app.myown.core.nextcloud.Sharee
 import app.myown.core.text.FrontMatter
 import app.myown.core.text.LineMerge
 import app.myown.notes.NotesApp
+import app.myown.notes.ui.Md
+import app.myown.notes.widget.NoteWidget
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -97,6 +99,27 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
         }
     }
 
+    /**
+     * Coche ou décoche une case depuis le widget. [raw] est la ligne montrée : si elle a bougé, elle est
+     * retrouvée ; si elle a changé ou n'est plus unique, rien n'est coché à sa place. Vrai si la case a changé.
+     */
+    suspend fun toggleTask(path: String, line: Int, raw: String): Boolean {
+        var done = false
+        update(path) { n ->
+            val content = n.content.replace("\r\n", "\n")
+            val lines = content.split('\n')
+            // Numéros de ligne du widget : ceux du texte, sans l'en-tête des étiquettes.
+            val offset = lines.size - n.body.split('\n').size
+            val at = (line + offset).takeIf { lines.getOrNull(it) == raw } ?: lines.indices.filter { it >= offset && lines[it] == raw }.singleOrNull()
+            val new = at?.takeIf { n.canWrite && n.pending != Pending.DELETE }?.let { Md.toggleTask(content, it) }
+            if (new == null || new == content) return@update n
+            done = true
+            n.copy(content = new, modified = System.currentTimeMillis(), pending = Pending.UPSERT, seenContent = n.seenContent?.let { new })
+        }
+        if (done) requestSync()
+        return done
+    }
+
     /** Renomme (déplace le fichier) ; renvoie le nouveau chemin. */
     suspend fun rename(path: String, title: String): String {
         val clean = sanitize(title)
@@ -128,9 +151,10 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
         return new
     }
 
-    private fun pathChanged(from: String, to: String) {
+    private suspend fun pathChanged(from: String, to: String) {
         if (openOnScreen == from) openOnScreen = to
         _moved.tryEmit(from to to)
+        NoteWidget.follow(context, from, to)
     }
 
     suspend fun delete(path: String): Note? {

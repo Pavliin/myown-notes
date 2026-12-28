@@ -121,4 +121,10 @@
     <string name="selected">Selected</string>
     <string name="image_not_available">Image not available</string>
     <string name="loading_image">Loading image</string>
+    <string name="widget_description">One of your notes, with boxes to tick from the home screen</string>
+    <string name="widget_note_gone">This note no longer exists. Tap to choose another one.</string>
+    <string name="start_live_follow">Start live follow</string>
+    <string name="empty_note">Empty note</string>
+    <string name="choose_a_note">Choose a note</string>
+    <string name="image">Image</string>
 </resources>

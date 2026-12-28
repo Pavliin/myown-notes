@@ -12,7 +12,9 @@ import app.myown.core.android.auth.AccountStore
 import app.myown.core.android.ui.UiPrefs
 import app.myown.core.android.util.ReminderHost
 import app.myown.notes.data.Note
+import app.myown.notes.data.LiveFollowService
 import app.myown.notes.data.NoteImages
+import app.myown.notes.widget.NoteWidget
 import app.myown.notes.data.NotesDb
 import app.myown.notes.data.NotesRepository
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +24,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class NotesApp : Application(), ReminderHost {
@@ -48,6 +58,13 @@ class NotesApp : Application(), ReminderHost {
             override fun onStop(owner: LifecycleOwner) { poll?.cancel(); poll = null }
         })
         if (store.current.value != null) repository.schedulePeriodic()
+        // Tout changement d'une note (saisie, synchro, suivi) ou du suivi en direct se voit dans le widget.
+        @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+        scope.launch {
+            store.current.map { it != null }.distinctUntilChanged()
+                .flatMapLatest { signedIn -> if (signedIn) combine(repository.notes, LiveFollowService.running) { n, live -> n to live } else emptyFlow() }
+                .debounce(300).collect { NoteWidget.refresh(this@NotesApp) }
+        }
     }
 
     override fun rescheduleReminders() {}

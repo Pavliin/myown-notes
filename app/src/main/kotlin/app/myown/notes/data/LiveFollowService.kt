@@ -55,6 +55,8 @@ class LiveFollowService : Service() {
         scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
         scope.launch {
             val end = System.currentTimeMillis() + MAX_MS
+            // Lancé depuis le widget : la note devient suivie.
+            intent?.getStringExtra(EXTRA_FOLLOW)?.let { repo.setFollowed(it, true) }
             while (isActive && System.currentTimeMillis() < end) {
                 if (repo.dao.followed().isEmpty()) break
                 repo.refreshFollowed()
@@ -65,6 +67,9 @@ class LiveFollowService : Service() {
         return START_NOT_STICKY
     }
 
+    /** Android 15 limite ce type de service à 6 heures par jour : sans arrêt ici, l'appli serait interrompue. */
+    override fun onTimeout(startId: Int, fgsType: Int) = stopSelf()
+
     override fun onDestroy() {
         running.value = false
         scope.cancel()
@@ -74,11 +79,15 @@ class LiveFollowService : Service() {
     companion object {
         private const val CHANNEL = "live_follow"
         private const val ACTION_STOP = "stop"
+        private const val EXTRA_FOLLOW = "follow"
         private const val MAX_MS = 3 * 60 * 60 * 1000L
         val running = MutableStateFlow(false)
 
-        fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, LiveFollowService::class.java))
-        fun stop(context: Context) { context.startService(Intent(context, LiveFollowService::class.java).setAction(ACTION_STOP)) }
+        /** [follow] : note à suivre, en plus de celles qui le sont déjà. */
+        fun startIntent(context: Context, follow: String? = null): Intent = Intent(context, LiveFollowService::class.java).putExtra(EXTRA_FOLLOW, follow)
+        fun stopIntent(context: Context): Intent = Intent(context, LiveFollowService::class.java).setAction(ACTION_STOP)
+        fun start(context: Context) = ContextCompat.startForegroundService(context, startIntent(context))
+        fun stop(context: Context) { context.startService(stopIntent(context)) }
 
         private fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

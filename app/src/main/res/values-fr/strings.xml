@@ -121,4 +121,10 @@
     <string name="selected">Sélectionné</string>
     <string name="image_not_available">Image non disponible</string>
     <string name="loading_image">Chargement de l\'image</string>
+    <string name="widget_description">Une de vos notes, avec ses cases à cocher depuis l\'écran d\'accueil</string>
+    <string name="widget_note_gone">Cette note n\'existe plus. Touchez pour en choisir une autre.</string>
+    <string name="start_live_follow">Lancer le suivi en direct</string>
+    <string name="empty_note">Note vide</string>
+    <string name="choose_a_note">Choisir une note</string>
+    <string name="image">Image</string>
 </resources>
