@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Notes</string>
-    <string name="date_modified">Date modified</string>
+    <string name="sort_newest_first">Date modified, newest first</string>
+    <string name="sort_oldest_first">Date modified, oldest first</string>
+    <string name="sort_title_a_z">Title, A to Z</string>
+    <string name="sort_title_z_a">Title, Z to A</string>
     <string name="title">Title</string>
     <string name="all">All</string>
     <string name="shared">Shared</string>
