@@ -104,4 +104,14 @@
     <string name="another_account">another account</string>
     <string name="uncheck_all">Uncheck all</string>
     <string name="remove_checked">Remove checked</string>
+    <string name="server_storage_full">The server storage is full.</string>
+    <string name="notes_not_sent_x">Some notes were not sent: %1$s</string>
+    <string name="sending_failed">Sending failed</string>
+    <string name="not_sent_yet">Not sent yet</string>
+    <string name="move_to_folder">Move to a folder</string>
+    <string name="new_folder">New folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="subfolder_hint">Home/Kitchen creates a subfolder.</string>
+    <string name="no_folder">No folder</string>
+    <string name="move">Move</string>
 </resources>

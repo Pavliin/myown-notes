@@ -2,6 +2,9 @@ package app.myown.notes.ui
 
 import app.myown.core.android.util.tr
 import app.myown.notes.R
+import app.myown.notes.data.Pending
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -101,6 +104,16 @@ fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings
             }
         }
     }
+    LaunchedEffect(sync) {
+        when (val s = sync) {
+            is NotesRepository.SyncState.Failed -> if (s.unsent && s.message != vm.announcedFailure) {
+                vm.announcedFailure = s.message
+                snackbar.showSnackbar(tr(R.string.notes_not_sent_x, s.message), withDismissAction = true, duration = SnackbarDuration.Long)
+            }
+            NotesRepository.SyncState.Idle -> vm.announcedFailure = null
+            NotesRepository.SyncState.Running -> {}
+        }
+    }
     LaunchedEffect(state.tabs) { if (tab !in state.tabs) vm.tab.value = Tab.All }
 
     Scaffold(
@@ -122,7 +135,11 @@ fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings
                     TopAppBar(
                         title = { Text(tr(R.string.notes)) },
                         actions = {
-                            if (sync is NotesRepository.SyncState.Failed) Icon(Icons.Outlined.CloudOff, tr(R.string.offline), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            (sync as? NotesRepository.SyncState.Failed)?.let { f ->
+                                IconButton(onClick = { scope.launch { snackbar.showSnackbar(f.message, withDismissAction = true) } }) {
+                                    Icon(Icons.Outlined.CloudOff, if (f.unsent) tr(R.string.sending_failed) else tr(R.string.offline), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, tr(R.string.search)) }
                             IconButton(onClick = { vm.app.prefs.setGrid(!grid) }) { Icon(if (grid) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView, if (grid) tr(R.string.list_view) else tr(R.string.grid_view)) }
                             IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, tr(R.string.settings)) }
@@ -171,7 +188,7 @@ fun Note.showUnseen() = (sharedWithMe || sharedOut || followed) && unseen
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-private fun NoteCard(n: Note, grid: Boolean, onClick: () -> Unit, onDelete: () -> Unit, onFavorite: () -> Unit) {
+internal fun NoteCard(n: Note, grid: Boolean, onClick: () -> Unit, onDelete: () -> Unit, onFavorite: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val preview = remember(n.content) {
@@ -187,6 +204,7 @@ private fun NoteCard(n: Note, grid: Boolean, onClick: () -> Unit, onDelete: () -
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (n.showUnseen()) { Surface(shape = CircleShape, color = cs.tertiary, modifier = Modifier.size(8.dp)) {}; Spacer(Modifier.width(6.dp)) }
                     Text(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (n.pending != Pending.NONE) { Icon(Icons.Outlined.CloudUpload, tr(R.string.not_sent_yet), Modifier.size(16.dp), tint = cs.onSurfaceVariant); Spacer(Modifier.width(4.dp)) }
                     if (n.favorite) Icon(Icons.Filled.Star, tr(R.string.favourite), Modifier.size(16.dp), tint = cs.primary)
                 }
                 preview.forEach { l ->
