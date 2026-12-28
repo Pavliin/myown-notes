@@ -35,7 +35,10 @@ Pré-requis : JDK 17 et SDK Android (plateforme 36). Créer `local.properties` a
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-L'APK de release est pour l'instant signé avec la clé de débogage : il s'installe tel quel, mais une vraie clé de publication sera nécessaire avant toute diffusion (et pour mettre à jour sans désinstaller une fois la clé changée).
+En build local, l'APK de release est signé avec la clé de débogage : il s'installe tel quel. Les
+[Releases](https://github.com/Pavliin/myown-notes/releases) sont signées avec la clé de publication
+(fournie par le workflow GitHub) ; il faut désinstaller la version signée avec la clé de débogage
+avant d'installer celle-ci.
 
 ## Connexion
 
@@ -43,11 +46,8 @@ Au premier lancement : adresse du Nextcloud, puis connexion dans le navigateur (
 
 ## Versions et installation
 
-- Notes de version : [CHANGELOG.md](CHANGELOG.md). APK signés dans les
-  [Releases](https://github.com/Pavliin/myown-notes/releases).
+- Notes de version : [CHANGELOG.md](CHANGELOG.md).
 - Préparer une version : `scripts/release.sh X.Y.Z`, puis `git push origin master vX.Y.Z`.
-- Cloner avec la bibliothèque commune : `git clone --recurse-submodules` (sous-module `core/`, figé
-  sur un commit). Un clone voisin `../myown-android-core`, s'il existe, est utilisé à sa place.
 - [Politique de confidentialité](https://github.com/Pavliin/myown-android-core/blob/master/CONFIDENTIALITE.md) :
   aucune donnée collectée.
 
