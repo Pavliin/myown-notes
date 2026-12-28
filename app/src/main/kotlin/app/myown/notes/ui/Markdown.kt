@@ -100,6 +100,19 @@ object Md {
         return lines.joinToString("\n")
     }
 
+    /** Lignes des cases cochées, blocs de code exclus. */
+    private fun checkedLines(text: String): Set<Int> =
+        parse(text).filterIsInstance<MdBlock.Task>().filter { it.checked }.map { it.line }.toSet()
+
+    /** Décoche toutes les cases, sans toucher au reste du texte ni aux blocs de code. */
+    fun uncheckAll(text: String): String = checkedLines(text).fold(text, ::toggleTask)
+
+    /** Retire les lignes dont la case est cochée, sans toucher au reste du texte ni aux blocs de code. */
+    fun removeChecked(text: String): String {
+        val checked = checkedLines(text)
+        return text.split('\n').filterIndexed { i, _ -> i !in checked }.joinToString("\n")
+    }
+
     private val inline = Regex("(\\*\\*|__)(.+?)\\1|~~(.+?)~~|(?<![\\w*])[*_](?![\\s*_])(.+?)(?<![\\s*_])[*_](?![\\w*])|`([^`]+)`|\\[([^]]+)]\\(([^)\\s]+)\\)|(https?://[^\\s)]+)")
 
     fun inline(text: String, linkColor: Color, codeBg: Color): AnnotatedString = buildAnnotatedString {

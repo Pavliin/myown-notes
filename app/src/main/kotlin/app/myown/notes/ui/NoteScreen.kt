@@ -246,6 +246,16 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
                                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                                     .putExtra(Intent.EXTRA_SUBJECT, nn.title).putExtra(Intent.EXTRA_TEXT, body.text), null))
                             })
+                            if (!readOnly) {
+                                DropdownMenuItem(text = { Text(tr(R.string.uncheck_all)) }, onClick = {
+                                    menu = false
+                                    body = body.copy(text = Md.uncheckAll(body.text))
+                                })
+                                DropdownMenuItem(text = { Text(tr(R.string.remove_checked)) }, onClick = {
+                                    menu = false
+                                    body = body.copy(text = Md.removeChecked(body.text))
+                                })
+                            }
                             if (!nn.sharedWithMe) DropdownMenuItem(text = { Text(tr(R.string.delete)) }, onClick = { menu = false; confirmDelete = true })
                         }
                     }
