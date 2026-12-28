@@ -12,9 +12,9 @@ import app.myown.core.android.auth.AccountStore
 import app.myown.core.android.ui.UiPrefs
 import app.myown.core.android.util.ReminderHost
 import app.myown.notes.data.Note
+import app.myown.notes.data.NoteImages
 import app.myown.notes.data.NotesDb
 import app.myown.notes.data.NotesRepository
-import app.myown.notes.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +30,7 @@ class NotesApp : Application(), ReminderHost {
     val uiPrefs by lazy { UiPrefs(this) }
     val prefs by lazy { NotesPrefs(this) }
     val db by lazy { NotesDb.create(this) }
+    val images by lazy { NoteImages(this) { store.client() } }
     val repository by lazy { NotesRepository(this, db, store) }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var poll: Job? = null
@@ -51,8 +52,7 @@ class NotesApp : Application(), ReminderHost {
 
     override fun rescheduleReminders() {}
     override val notificationIcon: Int get() = R.drawable.ic_notification
-    override fun launchIntent(context: Context, deepLink: String?): Intent =
-        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NOTE, deepLink)
+    override fun launchIntent(context: Context, deepLink: String?): Intent = Launch.open(context, deepLink)
 }
 
 /** Le nom de chaque tri est enregistré dans les réglages : ne pas renommer. */

@@ -2,6 +2,10 @@ package app.myown.notes.ui
 
 import app.myown.core.android.util.tr
 import app.myown.notes.R
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.LocalContentColor
 import app.myown.notes.data.Pending
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material3.SnackbarDuration
@@ -93,6 +97,8 @@ fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings
     val grid by vm.app.prefs.grid.collectAsState()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val folder by vm.folder.collectAsState()
+    var folderMenu by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
 
@@ -114,6 +120,8 @@ fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings
             NotesRepository.SyncState.Running -> {}
         }
     }
+    // Dossier vidé ou renommé ailleurs : ne pas rester sur une liste vide sans raison visible.
+    LaunchedEffect(state.folders) { if (state.loaded && !folder.isNullOrEmpty() && folder !in state.folders) vm.folder.value = null }
     LaunchedEffect(state.tabs) { if (tab !in state.tabs) vm.tab.value = Tab.All }
 
     Scaffold(
@@ -140,12 +148,23 @@ fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings
                                     Icon(Icons.Outlined.CloudOff, if (f.unsent) tr(R.string.sending_failed) else tr(R.string.offline), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
+                            if (state.folders.isNotEmpty()) Box {
+                                IconButton(onClick = { folderMenu = true }) { Icon(Icons.Outlined.Folder, tr(R.string.filter_by_folder), tint = if (folder != null) MaterialTheme.colorScheme.primary else LocalContentColor.current) }
+                                DropdownMenu(folderMenu, { folderMenu = false }) {
+                                    (listOf(null, "") + state.folders).forEach { f ->
+                                        DropdownMenuItem(text = { Text(folderLabel(f)) }, onClick = { vm.folder.value = f; folderMenu = false },
+                                            trailingIcon = if (f == folder) ({ Icon(Icons.Outlined.Check, tr(R.string.selected)) }) else null)
+                                    }
+                                }
+                            }
                             IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, tr(R.string.search)) }
                             IconButton(onClick = { vm.app.prefs.setGrid(!grid) }) { Icon(if (grid) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView, if (grid) tr(R.string.list_view) else tr(R.string.grid_view)) }
                             IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, tr(R.string.settings)) }
                         },
                     )
                 }
+                if (folder != null) InputChip(selected = true, onClick = { vm.folder.value = null }, label = { Text(folderLabel(folder)) }, modifier = Modifier.padding(horizontal = 12.dp),
+                    leadingIcon = { Icon(Icons.Outlined.Folder, null, Modifier.size(18.dp)) }, trailingIcon = { Icon(Icons.Outlined.Close, tr(R.string.show_all_folders), Modifier.size(18.dp)) })
                 if (state.tabs.size > 1) {
                     PrimaryScrollableTabRow(selectedTabIndex = state.tabs.indexOf(tab).coerceAtLeast(0), edgePadding = 12.dp, divider = {}) {
                         state.tabs.forEach { t ->
@@ -169,7 +188,7 @@ fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings
             if (state.loaded && state.notes.isEmpty()) {
                 EmptyState(Icons.AutoMirrored.Outlined.StickyNote2,
                     if (query.isNotBlank()) tr(R.string.no_results) else if (tab == Tab.Shared) tr(R.string.no_shared_notes) else tr(R.string.no_notes),
-                    if (query.isBlank() && tab == Tab.All) tr(R.string.tap_note_to_start) else null)
+                    if (query.isBlank() && tab == Tab.All && folder == null) tr(R.string.tap_note_to_start) else null)
             } else {
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(if (grid) 2 else 1),
@@ -183,6 +202,8 @@ fun MainScreen(vm: NotesViewModel, onOpen: (String, Boolean) -> Unit, onSettings
         }
     }
 }
+
+private fun folderLabel(f: String?) = when { f == null -> tr(R.string.all_folders); f.isEmpty() -> tr(R.string.no_folder); else -> f }
 
 fun Note.showUnseen() = (sharedWithMe || sharedOut || followed) && unseen
 
@@ -211,11 +232,16 @@ internal fun NoteCard(n: Note, grid: Boolean, onClick: () -> Unit, onDelete: () 
                     Text(l, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = if (grid) 2 else 1, overflow = TextOverflow.Ellipsis)
                 }
                 val tags = n.tags
-                if (tags.isNotEmpty() || n.sharedWithMe || n.sharedOut || n.followed) {
+                if (tags.isNotEmpty() || n.category.isNotEmpty() || n.sharedWithMe || n.sharedOut || n.followed) {
                     Spacer(Modifier.size(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (n.sharedWithMe || n.sharedOut) Icon(Icons.Outlined.People, if (n.sharedWithMe) tr(R.string.shared_with_me) else tr(R.string.shared_2), Modifier.size(15.dp), tint = cs.onSurfaceVariant)
                         if (n.followed) Icon(Icons.Outlined.Visibility, tr(R.string.followed), Modifier.size(15.dp), tint = cs.onSurfaceVariant)
+                        if (n.category.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Folder, tr(R.string.folder), Modifier.size(15.dp), tint = cs.onSurfaceVariant)
+                            Spacer(Modifier.width(3.dp))
+                            Text(n.category, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                         tags.take(4).forEach { t ->
                             Surface(shape = RoundedCornerShape(6.dp), color = cs.secondaryContainer) {
                                 Text("#$t", style = MaterialTheme.typography.labelSmall, color = cs.onSecondaryContainer, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))

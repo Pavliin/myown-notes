@@ -2,6 +2,7 @@ package app.myown.notes.ui
 
 import app.myown.core.android.util.tr
 import app.myown.notes.R
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.RadioButton
 import androidx.compose.ui.semantics.Role
@@ -337,7 +338,8 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
             } else {
                 if (body.text.isBlank()) Text(tr(R.string.empty_note_tap_the_pencil_to_write), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                 MarkdownView(body.text, highlight, onToggle = if (readOnly) null else { line -> body = body.copy(text = Md.toggleTask(body.text, line)) },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 64.dp), title = title)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 64.dp), title = title,
+                    loadImage = { vm.app.images.load(path, it)?.asImageBitmap() })
             }
         }
     }
