@@ -5,19 +5,21 @@ La section « Non publié » sert de notes de version : `scripts/release.sh` la 
 
 ## [Non publié]
 
-- Partager un texte ou une page vers Notes crée une note. Raccourci « Nouvelle note » sur l'icône.
-- Dossiers : affichés, filtrables, et une note peut y être rangée.
-- Tableaux et images des notes affichés, images visibles hors ligne.
-- Une icône marque les notes pas encore envoyées. Rien n'est remplacé ni perdu pendant la synchro.
+- Widget d'une note, avec cases à cocher et suivi en direct.
+- Partager un texte ou une page crée une note. Raccourci « Nouvelle note ».
+- Dossiers affichés, filtrables, et une note peut y être rangée.
+- Tableaux et images affichés, images visibles hors ligne.
+- Une icône marque les notes pas encore envoyées. Rien n'est perdu pendant la synchro.
 - Favoris hors ligne, suppression annulable après l'envoi.
 - Recherche sans accents, tri dans les deux sens, cases à décocher d'un coup.
 
 <!-- en -->
 
-- Sharing text or a page to Notes creates a note. "New note" shortcut on the icon.
-- Folders: shown, filterable, and notes can be moved to one.
+- Widget for a note, with boxes to tick and live follow.
+- Sharing text or a page creates a note. "New note" shortcut.
+- Folders are shown and filterable, and notes can be moved to one.
 - Tables and images are displayed; images stay visible offline.
-- An icon marks notes not sent yet. Nothing is replaced or lost during sync.
+- An icon marks notes not sent yet. Nothing is lost during sync.
 - Offline favourites; deletion can be undone after sending.
 - Search ignores accents, sort both ways, uncheck all boxes at once.
 
