@@ -6,10 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.myown.core.text.FrontMatter
 import app.myown.notes.NotesApp
-import app.myown.notes.SortOrder
 import app.myown.notes.data.Note
 import app.myown.notes.data.NotesRepository
 import app.myown.notes.data.Search
+import app.myown.notes.sortNotes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,10 +61,7 @@ class NotesViewModel(val app: NotesApp) : ViewModel() {
                 Tab.Shared -> n.sharedWithMe || n.sharedOut
             }
         }.filter { n -> q.isBlank() || Search.matches(q, n.title + "\n" + n.content) }
-        val sorted = when (sort) {
-            SortOrder.MODIFIED -> filtered.sortedWith(compareBy({ !it.favorite }, { -it.modified }))
-            SortOrder.TITLE -> filtered.sortedWith(compareBy({ !it.favorite }, { it.title.lowercase() }))
-        }
+        val sorted = sortNotes(filtered, sort)
         ListState(tabs, sorted, counts, notes != null)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, ListState())
 

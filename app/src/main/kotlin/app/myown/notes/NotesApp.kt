@@ -11,6 +11,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import app.myown.core.android.auth.AccountStore
 import app.myown.core.android.ui.UiPrefs
 import app.myown.core.android.util.ReminderHost
+import app.myown.notes.data.Note
 import app.myown.notes.data.NotesDb
 import app.myown.notes.data.NotesRepository
 import app.myown.notes.ui.MainActivity
@@ -54,9 +55,24 @@ class NotesApp : Application(), ReminderHost {
         Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NOTE, deepLink)
 }
 
+/** Le nom de chaque tri est enregistré dans les réglages : ne pas renommer. */
 enum class SortOrder(private val labelRes: Int) {
-    MODIFIED(R.string.date_modified), TITLE(R.string.title);
+    MODIFIED(R.string.sort_newest_first),
+    MODIFIED_ASC(R.string.sort_oldest_first),
+    TITLE(R.string.sort_title_a_z),
+    TITLE_DESC(R.string.sort_title_z_a);
+
     val label: String get() = tr(labelRes)
+}
+
+/** Trie les notes, favoris toujours en premier. */
+fun sortNotes(notes: List<Note>, sort: SortOrder): List<Note> {
+    return when (sort) {
+        SortOrder.MODIFIED -> notes.sortedWith(compareByDescending<Note> { it.favorite }.thenByDescending { it.modified })
+        SortOrder.MODIFIED_ASC -> notes.sortedWith(compareByDescending<Note> { it.favorite }.thenBy { it.modified })
+        SortOrder.TITLE -> notes.sortedWith(compareByDescending<Note> { it.favorite }.thenBy { it.title.lowercase() })
+        SortOrder.TITLE_DESC -> notes.sortedWith(compareByDescending<Note> { it.favorite }.thenByDescending { it.title.lowercase() })
+    }
 }
 
 class NotesPrefs(context: Context) {
