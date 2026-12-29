@@ -30,6 +30,16 @@ class MarkdownTest {
         assertEquals("- [ ] lait\n  - [ ] demi-écrémé", Md.toggleTask(t, 1))
     }
 
+    @Test fun uncheckAll() {
+        val t = "- [x] lait\n- [ ] pain\n- [X] beurre\n\n```python\n- [x] faux\n```\n- [x] vrai"
+        assertEquals("- [ ] lait\n- [ ] pain\n- [ ] beurre\n\n```python\n- [x] faux\n```\n- [ ] vrai", Md.uncheckAll(t))
+    }
+
+    @Test fun removeChecked() {
+        val t = "- [x] lait\n- [ ] pain\n- [X] beurre\n\n```python\n- [x] faux\n```\n- [x] vrai"
+        assertEquals("- [ ] pain\n\n```python\n- [x] faux\n```", Md.removeChecked(t))
+    }
+
     @Test fun inlineStylesAndLinks() {
         val s = Md.inline("du **gras**, de l'*italique*, `code` et [lien](https://ex.fr)", androidx.compose.ui.graphics.Color.Blue, androidx.compose.ui.graphics.Color.Gray)
         assertEquals("du gras, de l'italique,  code  et lien", s.text)
