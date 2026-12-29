@@ -9,6 +9,7 @@ import app.myown.notes.NotesApp
 import app.myown.notes.SortOrder
 import app.myown.notes.data.Note
 import app.myown.notes.data.NotesRepository
+import app.myown.notes.data.Search
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,7 +60,7 @@ class NotesViewModel(val app: NotesApp) : ViewModel() {
                 is Tab.Tag -> n.tags.any { it.equals(t.tag, true) }
                 Tab.Shared -> n.sharedWithMe || n.sharedOut
             }
-        }.filter { n -> q.isBlank() || n.title.contains(q, true) || n.content.contains(q, true) }
+        }.filter { n -> q.isBlank() || Search.matches(q, n.title + "\n" + n.content) }
         val sorted = when (sort) {
             SortOrder.MODIFIED -> filtered.sortedWith(compareBy({ !it.favorite }, { -it.modified }))
             SortOrder.TITLE -> filtered.sortedWith(compareBy({ !it.favorite }, { it.title.lowercase() }))
