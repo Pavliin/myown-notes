@@ -12,8 +12,8 @@ android {
         applicationId = "app.myown.notes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 200
-        versionName = "0.2.0"
+        versionCode = 300
+        versionName = "0.3.0"
     }
     signingConfigs {
         // Clé de publication, fournie par l'environnement (workflow de release). Jamais dans le dépôt.

@@ -1,0 +1,7 @@
+- Widget for a note, with boxes to tick and live follow.
+- Sharing text or a page creates a note. "New note" shortcut.
+- Folders are shown and filterable, and notes can be moved to one.
+- Tables and images are displayed; images stay visible offline.
+- An icon marks notes not sent yet. Nothing is lost during sync.
+- Offline favourites; deletion can be undone after sending.
+- Search ignores accents, sort both ways, uncheck all boxes at once.

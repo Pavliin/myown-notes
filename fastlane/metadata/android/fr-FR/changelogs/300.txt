@@ -1,0 +1,7 @@
+- Widget d'une note, avec cases à cocher et suivi en direct.
+- Partager un texte ou une page crée une note. Raccourci « Nouvelle note ».
+- Dossiers affichés, filtrables, et une note peut y être rangée.
+- Tableaux et images affichés, images visibles hors ligne.
+- Une icône marque les notes pas encore envoyées. Rien n'est perdu pendant la synchro.
+- Favoris hors ligne, suppression annulable après l'envoi.
+- Recherche sans accents, tri dans les deux sens, cases à décocher d'un coup.

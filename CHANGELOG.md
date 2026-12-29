@@ -5,6 +5,8 @@ La section « Non publié » sert de notes de version : `scripts/release.sh` la 
 
 ## [Non publié]
 
+## [0.3.0] - 2026-12-29
+
 - Widget d'une note, avec cases à cocher et suivi en direct.
 - Partager un texte ou une page crée une note. Raccourci « Nouvelle note ».
 - Dossiers affichés, filtrables, et une note peut y être rangée.
