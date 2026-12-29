@@ -104,4 +104,14 @@
     <string name="another_account">un autre compte</string>
     <string name="uncheck_all">Tout décocher</string>
     <string name="remove_checked">Retirer les cases cochées</string>
+    <string name="server_storage_full">L\'espace de stockage du serveur est plein.</string>
+    <string name="notes_not_sent_x">Des notes ne sont pas envoyées : %1$s</string>
+    <string name="sending_failed">Envoi en échec</string>
+    <string name="not_sent_yet">Pas encore envoyée</string>
+    <string name="move_to_folder">Ranger dans un dossier</string>
+    <string name="new_folder">Nouveau dossier</string>
+    <string name="folder_name">Nom du dossier</string>
+    <string name="subfolder_hint">Maison/Cuisine crée un sous-dossier.</string>
+    <string name="no_folder">Aucun dossier</string>
+    <string name="move">Ranger</string>
 </resources>

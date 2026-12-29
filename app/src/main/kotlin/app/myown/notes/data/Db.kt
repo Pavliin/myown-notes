@@ -1,7 +1,10 @@
 package app.myown.notes.data
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -43,6 +46,10 @@ data class Note(
     val followed: Boolean = false,
     /** Contenu au dernier passage de l'utilisateur, pour surligner ce qui a changé depuis. */
     val seenContent: String? = null,
+    /** Identifiant du fichier sur le serveur : retrouve une note renommée ou déplacée ailleurs. */
+    val fileId: Long? = null,
+    /** Favori changé ici et pas encore envoyé. */
+    @ColumnInfo(defaultValue = "0") val favoritePending: Boolean = false,
 ) {
     val tags: List<String> get() = FrontMatter.tags(content)
     val body: String get() = FrontMatter.body(content)
@@ -69,7 +76,20 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE followed = 1 AND pending != 2")
     suspend fun followed(): List<Note>
 
+    @Query("SELECT * FROM notes WHERE favoritePending = 1 AND pending = 0")
+    suspend fun pendingFavorites(): List<Note>
+
+    @Query("SELECT * FROM notes WHERE fileId = :id AND pending != 2 LIMIT 1")
+    suspend fun byFileId(id: Long): Note?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM notes WHERE path = :path OR renameFrom = :path)")
+    suspend fun isUsed(path: String): Boolean
+
     @Upsert suspend fun upsert(n: Note)
+
+    /** Retire une note disparue du serveur, sauf si elle vient d'être modifiée ici. */
+    @Query("DELETE FROM notes WHERE path = :path AND pending = 0")
+    suspend fun deleteIfSent(path: String)
 
     @Query("DELETE FROM notes WHERE path = :path")
     suspend fun delete(path: String)
@@ -77,11 +97,19 @@ interface NoteDao {
     @Query("DELETE FROM notes") suspend fun clear()
 }
 
-@Database(entities = [Note::class], version = 1, exportSchema = true)
+@Database(entities = [Note::class], version = 2, exportSchema = true)
 abstract class NotesDb : RoomDatabase() {
     abstract fun dao(): NoteDao
 
     companion object {
-        fun create(context: Context) = Room.databaseBuilder(context, NotesDb::class.java, "notes.db").build()
+        fun create(context: Context) = Room.databaseBuilder(context, NotesDb::class.java, "notes.db").addMigrations(V1_V2).build()
+
+        /** Favoris en attente et identifiant du fichier. Les notes sont gardées. */
+        val V1_V2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notes ADD COLUMN fileId INTEGER")
+                db.execSQL("ALTER TABLE notes ADD COLUMN favoritePending INTEGER NOT NULL DEFAULT 0")
+            }
+        }
     }
 }

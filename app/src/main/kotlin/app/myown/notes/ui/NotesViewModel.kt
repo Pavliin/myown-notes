@@ -32,6 +32,8 @@ data class ListState(
     val tabs: List<Tab> = listOf(Tab.All),
     val notes: List<Note> = emptyList(),
     val allTags: List<Pair<String, Int>> = emptyList(),
+    /** Dossiers existants, à proposer pour ranger une note. */
+    val folders: List<String> = emptyList(),
     val loaded: Boolean = false,
 )
 
@@ -39,6 +41,10 @@ sealed class UiMessage {
     data class Deleted(val note: Note) : UiMessage()
     data class Error(val text: String) : UiMessage()
 }
+
+/** Dossiers des notes et leurs dossiers parents, triés. */
+internal fun folders(notes: List<Note>): List<String> = notes.filter { !it.sharedWithMe && it.category.isNotEmpty() }
+    .flatMap { n -> n.category.split('/').runningReduce { a, b -> "$a/$b" } }.distinct().sortedBy { it.lowercase() }
 
 class NotesViewModel(val app: NotesApp) : ViewModel() {
     val repo: NotesRepository = app.repository
@@ -62,8 +68,11 @@ class NotesViewModel(val app: NotesApp) : ViewModel() {
             }
         }.filter { n -> q.isBlank() || Search.matches(q, n.title + "\n" + n.content) }
         val sorted = sortNotes(filtered, sort)
-        ListState(tabs, sorted, counts, notes != null)
+        ListState(tabs, sorted, counts, folders(list), notes != null)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, ListState())
+
+    /** Dernier échec d'envoi annoncé : le même message ne revient pas à chaque nouvel essai. */
+    var announcedFailure: String? = null
 
     fun refresh() = viewModelScope.launch { repo.sync() }
 

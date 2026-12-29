@@ -2,6 +2,9 @@ package app.myown.notes.ui
 
 import app.myown.core.android.util.tr
 import app.myown.notes.R
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.repeatOnLifecycle
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -120,6 +123,7 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
     var menu by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
     var addTag by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val live by LiveFollowService.running.collectAsState()
     val vmState by vm.state.collectAsState()
@@ -134,6 +138,9 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
         loaded = true
         if (startEditing) { delay(150); runCatching { focus.requestFocus() } }
     }
+
+    // Renommée ailleurs, ou nom déjà pris sur le serveur : l'écran suit la note.
+    LaunchedEffect(Unit) { repo.moved.collect { (from, to) -> if (from == path) path = to } }
 
     /** Contenu complet : l'en-tête YAML actuel de la note suivi du texte édité. */
     fun fullContent(n: Note, b: String): String {
@@ -246,6 +253,7 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
                                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                                     .putExtra(Intent.EXTRA_SUBJECT, nn.title).putExtra(Intent.EXTRA_TEXT, body.text), null))
                             })
+                            if (!nn.sharedWithMe) DropdownMenuItem(text = { Text(tr(R.string.move_to_folder)) }, onClick = { menu = false; moving = true })
                             if (!readOnly) {
                                 DropdownMenuItem(text = { Text(tr(R.string.uncheck_all)) }, onClick = {
                                     menu = false
@@ -345,12 +353,58 @@ fun NoteScreen(vm: NotesViewModel, initialPath: String, startEditing: Boolean, o
             }
         }
     }
+    if (moving && n != null) FolderDialog(vmState.folders, n.category, onDismiss = { moving = false }) { folder ->
+        moving = false
+        scope.launch {
+            // Ce qui est tapé et pas encore enregistré part avec la note.
+            repo.saveContent(path, fullContent(n, body.text))
+            path = repo.move(path, folder)
+        }
+    }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text(tr(R.string.delete_this_note)) },
         text = { Text(if (n?.sharedOut == true) tr(R.string.it_is_shared_other_accounts_will_lose_ac) else tr(R.string.it_can_still_be_recovered_from_the_nextc)) },
         confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete(path); onClose() }) { Text(tr(R.string.delete)) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr(R.string.cancel)) } },
+    )
+}
+
+/** Choix d'un dossier existant, d'un nouveau, ou d'aucun. */
+@Composable
+internal fun FolderDialog(folders: List<String>, current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    var new by remember { mutableStateOf(false) }
+    if (new) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(tr(R.string.new_folder)) },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onPick(name) }) { Text(tr(R.string.move)) } },
+            dismissButton = { TextButton(onClick = { new = false }) { Text(tr(R.string.cancel)) } },
+            text = {
+                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(tr(R.string.folder_name)) }, supportingText = { Text(tr(R.string.subfolder_hint)) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onPick(name) }))
+            },
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr(R.string.move_to_folder)) },
+        confirmButton = { TextButton(onClick = { new = true }) { Text(tr(R.string.new_folder)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                (listOf("") + folders).forEach { f ->
+                    Row(Modifier.fillMaxWidth().selectable(selected = f == current, role = Role.RadioButton) { onPick(f) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = f == current, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(f.ifEmpty { tr(R.string.no_folder) })
+                    }
+                }
+            }
+        },
     )
 }
 
