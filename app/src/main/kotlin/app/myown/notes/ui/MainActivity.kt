@@ -43,18 +43,20 @@ import app.myown.core.android.ui.MyOwnTheme
 import app.myown.core.android.ui.SectionHeader
 import app.myown.core.android.ui.SettingsScreen
 import app.myown.notes.BuildConfig
+import app.myown.notes.Launch
 import app.myown.notes.NotesApp
 import app.myown.notes.SortOrder
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private val pendingNote = mutableStateOf<String?>(null)
+    private val pending = mutableStateOf<Launch?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as NotesApp
-        pendingNote.value = intent.getStringExtra(EXTRA_NOTE)
+        // Recréée (rotation, retour après une mise en veille) : la demande a déjà été traitée.
+        if (savedInstanceState == null) pending.value = Launch.of(intent)
         // Autorisation des notifications demandée une fois connecté, pas par-dessus l'écran de connexion.
         val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
         setContent {
@@ -64,7 +66,7 @@ class MainActivity : ComponentActivity() {
                     LoginScreen(tr(R.string.notes), Icons.AutoMirrored.Outlined.StickyNote2, app.store, app.userAgent)
                 } else {
                     LaunchedEffect(account) { if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS); app.repository.requestSync(); app.repository.schedulePeriodic() }
-                    AppNav(app, pendingNote)
+                    AppNav(app, pending)
                 }
             }
         }
@@ -72,25 +74,30 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(EXTRA_NOTE)?.let { pendingNote.value = it }
+        Launch.of(intent)?.let { pending.value = it }
     }
-
-    companion object { const val EXTRA_NOTE = "note" }
 }
 
 @Composable
-private fun AppNav(app: NotesApp, pendingNote: MutableState<String?>) {
+private fun AppNav(app: NotesApp, pending: MutableState<Launch?>) {
     val nav = rememberNavController()
     val vm: NotesViewModel = viewModel(factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = NotesViewModel(app) as T
     })
     val scope = rememberCoroutineScope()
-    LaunchedEffect(pendingNote.value) {
-        pendingNote.value?.let {
-            // Ouverture depuis une notification : la note remplace ce qui était ouvert, retour = liste.
-            nav.navigate("note?path=${Uri.encode(it)}&edit=false") { popUpTo("main") }
-            pendingNote.value = null
+    LaunchedEffect(pending.value) {
+        val launch = pending.value ?: return@LaunchedEffect
+        // Oubliée d'abord : une seule note par partage, même si l'écran est recréé pendant l'enregistrement.
+        pending.value = null
+        scope.launch {
+            val (path, edit) = when (launch) {
+                is Launch.Open -> launch.path to false
+                Launch.New -> vm.newNote() to true
+                is Launch.Shared -> app.repository.create(launch.title, launch.content).path to false
+            }
+            // La note remplace ce qui était ouvert, retour = liste.
+            nav.navigate("note?path=${Uri.encode(path)}&edit=$edit") { popUpTo("main") }
         }
     }
     NavHost(nav, startDestination = "main") {
@@ -110,7 +117,7 @@ private fun AppNav(app: NotesApp, pendingNote: MutableState<String?>) {
             SettingsScreen(
                 app.store, app.uiPrefs, BuildConfig.VERSION_NAME,
                 onBack = { nav.popBackStack() },
-                onLogout = { scope.launch { app.repository.clearLocal(); app.store.clear() } },
+                onLogout = { scope.launch { app.repository.clearLocal(); app.images.clear(); app.store.clear() } },
             ) { NotesSettings(app, vm) }
         }
     }

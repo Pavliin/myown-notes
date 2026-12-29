@@ -114,4 +114,11 @@
     <string name="subfolder_hint">Home/Kitchen creates a subfolder.</string>
     <string name="no_folder">No folder</string>
     <string name="move">Move</string>
+    <string name="filter_by_folder">Filter by folder</string>
+    <string name="all_folders">All folders</string>
+    <string name="show_all_folders">Show all folders</string>
+    <string name="folder">Folder</string>
+    <string name="selected">Selected</string>
+    <string name="image_not_available">Image not available</string>
+    <string name="loading_image">Loading image</string>
 </resources>

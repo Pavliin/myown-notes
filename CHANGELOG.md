@@ -5,19 +5,21 @@ La section « Non publié » sert de notes de version : `scripts/release.sh` la 
 
 ## [Non publié]
 
-- Ranger une note dans un dossier, même hors ligne.
-- Une icône marque les notes pas encore envoyées ; un message dit pourquoi un envoi échoue.
-- Favoris changés hors ligne gardés, suppression annulable même après l'envoi.
-- Une note n'en remplace jamais une autre du même nom, et une saisie pendant la synchro n'est plus perdue.
-- Recherche sans accents, tri dans les deux sens, cases à décocher ou retirer d'un coup.
+- Partager un texte ou une page vers Notes crée une note. Raccourci « Nouvelle note » sur l'icône.
+- Dossiers : affichés, filtrables, et une note peut y être rangée.
+- Tableaux et images des notes affichés, images visibles hors ligne.
+- Une icône marque les notes pas encore envoyées. Rien n'est remplacé ni perdu pendant la synchro.
+- Favoris hors ligne, suppression annulable après l'envoi.
+- Recherche sans accents, tri dans les deux sens, cases à décocher d'un coup.
 
 <!-- en -->
 
-- Move a note to a folder, even offline.
-- An icon marks notes not sent yet; a message says why sending fails.
-- Favourites changed offline are kept; deletion can be undone even after sending.
-- A note never replaces another with the same name, and text typed during sync is no longer lost.
-- Search ignores accents, sort both ways, uncheck or remove ticked boxes at once.
+- Sharing text or a page to Notes creates a note. "New note" shortcut on the icon.
+- Folders: shown, filterable, and notes can be moved to one.
+- Tables and images are displayed; images stay visible offline.
+- An icon marks notes not sent yet. Nothing is replaced or lost during sync.
+- Offline favourites; deletion can be undone after sending.
+- Search ignores accents, sort both ways, uncheck all boxes at once.
 
 ## [0.2.0] - 2026-12-18
 

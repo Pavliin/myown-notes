@@ -79,11 +79,12 @@ class NotesRepository(private val context: Context, db: NotesDb, private val sto
         return (sequenceOf(title) + generateSequence(2) { it + 1 }.map { "$base ($it)" }).map { "$prefix$it$ext" }.first { !dao.isUsed(it) }
     }
 
-    suspend fun create(title: String, content: String): Note {
+    /** [category] : dossier où ranger la note, déjà existant. */
+    suspend fun create(title: String, content: String, category: String = ""): Note {
         val base = sanitize(title.ifBlank { firstLine(content).ifBlank { tr(R.string.new_note) } })
         val n = rows.withLock {
-            val path = freePath(notesRoot, base)
-            Note(path, titleOf(path), "", content, null, null, System.currentTimeMillis(), false, Pending.UPSERT).also { dao.upsert(it) }
+            val path = freePath(if (category.isEmpty()) notesRoot else "$notesRoot/$category", base)
+            Note(path, titleOf(path), category, content, null, null, System.currentTimeMillis(), false, Pending.UPSERT).also { dao.upsert(it) }
         }
         requestSync()
         return n

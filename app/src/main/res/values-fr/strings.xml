@@ -114,4 +114,11 @@
     <string name="subfolder_hint">Maison/Cuisine crée un sous-dossier.</string>
     <string name="no_folder">Aucun dossier</string>
     <string name="move">Ranger</string>
+    <string name="filter_by_folder">Filtrer par dossier</string>
+    <string name="all_folders">Tous les dossiers</string>
+    <string name="show_all_folders">Voir tous les dossiers</string>
+    <string name="folder">Dossier</string>
+    <string name="selected">Sélectionné</string>
+    <string name="image_not_available">Image non disponible</string>
+    <string name="loading_image">Chargement de l\'image</string>
 </resources>

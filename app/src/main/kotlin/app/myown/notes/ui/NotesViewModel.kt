@@ -42,6 +42,9 @@ sealed class UiMessage {
     data class Error(val text: String) : UiMessage()
 }
 
+internal fun inFolder(n: Note, folder: String?): Boolean =
+    folder == null || n.category == folder || (folder.isNotEmpty() && n.category.startsWith("$folder/"))
+
 /** Dossiers des notes et leurs dossiers parents, triés. */
 internal fun folders(notes: List<Note>): List<String> = notes.filter { !it.sharedWithMe && it.category.isNotEmpty() }
     .flatMap { n -> n.category.split('/').runningReduce { a, b -> "$a/$b" } }.distinct().sortedBy { it.lowercase() }
@@ -50,12 +53,14 @@ class NotesViewModel(val app: NotesApp) : ViewModel() {
     val repo: NotesRepository = app.repository
     val tab = MutableStateFlow<Tab>(Tab.All)
     val query = MutableStateFlow("")
+    /** Dossier affiché avec ses sous-dossiers, "" pour les notes sans dossier, null pour toutes. */
+    val folder = MutableStateFlow<String?>(null)
     val messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 4)
     val syncState = repo.state
 
     private val all: StateFlow<List<Note>?> = repo.notes.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val state: StateFlow<ListState> = combine(all, tab, query, app.prefs.pinnedTags, app.prefs.sort) { notes, t, q, pinned, sort ->
+    val state: StateFlow<ListState> = combine(all, tab, combine(query, folder) { q, f -> q to f }, app.prefs.pinnedTags, app.prefs.sort) { notes, t, (q, folder), pinned, sort ->
         val list = notes.orEmpty()
         val counts = list.flatMap { it.tags }.groupingBy { it }.eachCount().toList().sortedWith(compareBy({ -it.second }, { it.first.lowercase() }))
         val tagTabs = (pinned ?: counts.take(8).map { it.first }).map { Tab.Tag(it) }
@@ -66,7 +71,7 @@ class NotesViewModel(val app: NotesApp) : ViewModel() {
                 is Tab.Tag -> n.tags.any { it.equals(t.tag, true) }
                 Tab.Shared -> n.sharedWithMe || n.sharedOut
             }
-        }.filter { n -> q.isBlank() || Search.matches(q, n.title + "\n" + n.content) }
+        }.filter { n -> inFolder(n, folder) }.filter { n -> q.isBlank() || Search.matches(q, n.title + "\n" + n.content) }
         val sorted = sortNotes(filtered, sort)
         ListState(tabs, sorted, counts, folders(list), notes != null)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, ListState())
@@ -79,7 +84,7 @@ class NotesViewModel(val app: NotesApp) : ViewModel() {
     suspend fun newNote(): String {
         val t = tab.value
         val content = if (t is Tab.Tag) FrontMatter.withTags("", listOf(t.tag)) else ""
-        return repo.create("", content).path
+        return repo.create("", content, folder.value.orEmpty()).path
     }
 
     fun delete(path: String) = viewModelScope.launch { repo.delete(path)?.let { messages.tryEmit(UiMessage.Deleted(it)) } }
